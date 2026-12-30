@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ប្រព័ន្ធគ្រប់គ្រងការលក់ឡាន Car Garage</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700&family=Moul&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --primary: #1d4ed8; --success: #16a34a; --danger: #dc2626; --warning: #d97706;
+      --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; --border: #e2e8f0;
+      --contract-blue: #003399;
+    }
+    * { box-sizing: border-box; font-family: 'Kantumruy Pro', sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .container { max-width: 1240px; margin: 0 auto; padding: 16px; }
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: white; padding: 16px 20px; border-radius: 14px; margin-bottom: 14px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; position: relative; }
+    header h1 { margin: 0; font-size: 20px; }
+    header p { margin: 4px 0 0; font-size: 13px; opacity: 0.92; }
+    .badge-pill { background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+
+    .toast-banner {
+      position: fixed; top: 18px; right: 18px; z-index: 300;
+      background: #16a34a; color: #ffffff; padding: 12px 18px; border-radius: 12px;
+      box-shadow: 0 12px 28px rgba(22,163,74,0.35); font-weight: 700; font-size: 14px;
+      display: none; align-items: center; gap: 8px;
+    }
+    .toast-banner.show { display: flex; }
+
+    .setting-wrap { position: relative; }
+    .setting-btn {
+      background: #ffffff; color: #1e3a8a; border: none; border-radius: 10px;
+      padding: 9px 14px; font-size: 14px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(15,23,42,0.16);
+    }
+    .setting-btn:hover { background: #eff6ff; }
+    .setting-menu {
+      position: absolute; left: 0; top: 46px; width: 290px; background: #ffffff;
+      border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 14px 32px rgba(15,23,42,0.22);
+      padding: 8px; z-index: 90; display: none;
+    }
+    .setting-menu.open { display: block; }
+    .setting-section-title {
+      font-size: 11px; font-weight: 700; color: #64748b; padding: 6px 10px 3px;
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .setting-menu button, .setting-menu label.menu-item-lbl {
+      width: 100%; text-align: left; background: none; border: none; padding: 9px 11px;
+      font-size: 13.5px; font-weight: 600; color: #0f172a; border-radius: 8px;
+      cursor: pointer; display: flex; align-items: center; justify-content: space-between; margin: 0;
+    }
+    .setting-menu button:hover, .setting-menu label.menu-item-lbl:hover { background: #eff6ff; color: #1d4ed8; }
+    .setting-divider { height: 1px; background: var(--border); margin: 6px 4px; }
+
+    .auth-wrap { min-height: 92vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .auth-card { width: 100%; max-width: 460px; background: white; border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: 0 12px 30px rgba(15,23,42,0.08); }
+    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .auth-tab { padding: 10px; border: 1px solid var(--border); background: #f8fafc; border-radius: 10px; font-weight: 700; cursor: pointer; }
+    .auth-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+    .alert-banner {
+      background: #fef2f2; border: 1px solid #ef4444; border-left: 6px solid #dc2626;
+      color: #7f1d1d; padding: 12px 16px; border-radius: 12px; margin-bottom: 14px; display: none;
+    }
+    .alert-banner.show { display: block; }
+    .alert-banner ul { margin: 6px 0 0 18px; padding: 0; font-size: 13.5px; }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat-card { background: var(--card); padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); }
+    .stat-card .label { font-size: 13px; color: var(--muted); }
+    .stat-card .value { font-size: 21px; font-weight: 700; margin-top: 4px; color: var(--primary); }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn { padding: 10px 18px; border: 1px solid var(--border); background: white; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 600; }
+    .tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card { background: var(--card); border-radius: 14px; padding: 18px; border: 1px solid var(--border); margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: #334155; }
+    input, select, textarea { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: white; }
+    .btn { padding: 9px 14px; border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-warning { background: var(--warning); color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-light { background: #e2e8f0; color: #1e293b; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .chip-btn {
+      padding: 5px 11px; border-radius: 999px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: #0f172a; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .chip-btn:hover { background: #eff6ff; border-color: #2563eb; color: #1d4ed8; }
+    .chip-btn.active { background: #1d4ed8; border-color: #1d4ed8; color: #ffffff; }
+
+    .plate-builder {
+      display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 5px 7px;
+    }
+    .plate-builder select.prov-sel { width: 116px; flex: 0 0 116px; padding: 6px 6px; font-size: 13px; }
+    .plate-builder select.series-sel { width: 64px; flex: 0 0 64px; padding: 6px 4px; font-size: 13px; font-weight: 700; color: #1e3a8a; text-align: center; }
+    .plate-letters { width: 58px; flex: 0 0 58px; padding: 6px 6px; text-transform: uppercase; text-align: center; font-weight: 700; }
+    .plate-dash { font-weight: 700; color: #475569; }
+    .plate-digits { width: 78px; flex: 0 0 78px; padding: 6px 6px; text-align: center; font-weight: 700; }
+
+    .img-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 10px; margin-top: 10px; }
+    .img-box { position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: #f8fafc; padding-bottom: 4px; }
+    .img-box img.thumb-img { width: 100%; height: 76px; object-fit: cover; cursor: zoom-in; display: block; }
+    .img-box .del-btn { position: absolute; top: 3px; right: 3px; background: rgba(220,38,38,0.92); color: white; border: none; border-radius: 50%; width: 20px; height: 20px; cursor: pointer; line-height: 1; font-size: 13px; }
+    .img-box .card-tag-lbl { display: flex; align-items: center; gap: 4px; font-size: 10.5px; padding: 3px 5px 0; color: #1e3a8a; cursor: pointer; margin: 0; }
+    .img-box .card-tag-lbl input { width: auto; margin: 0; }
+
+    .doc-upload-box { margin-top: 14px; padding: 12px; border: 1px dashed #2563eb; border-radius: 10px; background: #eff6ff; }
+    .debt-note-box { margin-top: 14px; padding: 12px; border: 1px solid #f59e0b; border-radius: 10px; background: #fffbeb; }
+
+    .filters { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; align-items: center; }
+    .filters input[type="text"] { flex: 1; min-width: 210px; }
+    .filters select, .filters input[type="date"] { width: auto; min-width: 155px; }
+    .quick-ranges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+
+    .car-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(295px, 1fr)); gap: 14px; }
+    .car-card { background: white; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+    .car-img-wrap { position: relative; height: 180px; background: #e2e8f0; cursor: pointer; }
+    .car-img { width: 100%; height: 100%; object-fit: cover; }
+    .img-badge-count { position: absolute; bottom: 8px; right: 8px; background: rgba(15,23,42,0.75); color: white; padding: 3px 8px; border-radius: 99px; font-size: 11px; }
+    .branch-tag { position: absolute; top: 8px; left: 8px; background: rgba(30,58,138,0.88); color: white; padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+    .car-body { padding: 12px; flex: 1; }
+    .car-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .car-title { font-weight: 700; font-size: 15px; margin: 0; }
+    .sale-price-banner {
+      margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+      background: #eff6ff; border: 1px solid #93c5fd;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .sale-price-banner span { font-size: 12.5px; color: #1d4ed8; font-weight: 600; }
+    .sale-price-banner strong { font-size: 17px; color: #1e40af; }
+    .sale-price-banner.sold {
+      background: #fef2f2; border: 1px solid #fca5a5;
+    }
+    .sale-price-banner.sold span { color: #b91c1c; }
+    .sale-price-banner.sold strong { color: #dc2626; }
+    .car-actions { padding: 10px 12px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 6px; background: #f8fafc; }
+
+    .menu-wrap { position: relative; }
+    .dots-btn { background: #f1f5f9; border: 1px solid var(--border); border-radius: 6px; width: 32px; height: 32px; cursor: pointer; font-size: 18px; }
+    .dropdown { position: absolute; right: 0; top: 36px; background: white; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 24px rgba(0,0,0,0.16); min-width: 255px; z-index: 40; display: none; padding: 6px; }
+    .dropdown.open { display: block; }
+    .dropdown button { width: 100%; text-align: left; background: none; border: none; padding: 9px 10px; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 6px; color: #0f172a; }
+    .dropdown button:hover { background: #eff6ff; }
+    .dropdown .menu-cost-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 6px; font-size: 12.5px; }
+    .dropdown .menu-cost-row { display: flex; justify-content: space-between; margin: 2px 0; }
+    .dropdown .menu-cost-row.total { border-top: 1px dashed #cbd5e1; padding-top: 4px; margin-top: 4px; font-weight: 700; color: var(--primary); }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.6); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 120; }
+    .modal-backdrop.open { display: flex; }
+    .modal { background: white; width: 100%; max-width: 920px; max-height: 92vh; overflow-y: auto; border-radius: 14px; padding: 20px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+    th { background: #f1f5f9; }
+    .summary-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin: 12px 0; }
+    .summary-box { padding: 10px; border-radius: 8px; border: 1px solid var(--border); text-align: center; background: #f8fafc; }
+    .summary-box small { color: var(--muted); display: block; font-size: 12px; }
+    .summary-box strong { font-size: 16px; }
+
+    .banner-upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+    .banner-upload-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; background: #f8fafc; }
+    .banner-preview-img { width: 100%; height: 92px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1; margin-top: 8px; background: #fff; }
+
+    .thumb-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-top: 8px; }
+    .thumb-card { border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; background: #f8fafc; }
+    .thumb-card label.title { color: #1e3a8a; font-size: 12.5px; margin-bottom: 6px; }
+    .thumb-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+    .thumb-preview { width: 100%; height: 88px; border: 1px dashed #94a3b8; border-radius: 8px; background: #ffffff; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 11.5px; color: #64748b; }
+    .thumb-preview img { width: 100%; height: 100%; object-fit: contain; }
+
+    .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 250; }
+    .lightbox.open { display: flex; }
+    .lightbox-stage { position: relative; width: 94vw; max-width: 1040px; height: 80vh; display: flex; align-items: center; justify-content: center; }
+    .lightbox-stage img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; background: #fff; }
+    .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.22); color: white; border: none; width: 46px; height: 46px; border-radius: 50%; font-size: 24px; cursor: pointer; }
+    .lb-prev { left: 10px; } .lb-next { right: 10px; }
+    .lb-close { position: absolute; top: 18px; right: 20px; background: rgba(255,255,255,0.24); color: white; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 700; }
+    .lb-counter { color: white; margin-top: 10px; font-size: 14px; }
+
+    .contract-stack { display: flex; flex-direction: column; gap: 18px; align-items: center; }
+    .contract-page { background: white; width: 794px; max-width: 100%; min-height: 1122px; padding: 18px 24px; border: 1px solid #94a3b8; color: var(--contract-blue); position: relative; }
+    .contract-page * { color: var(--contract-blue); }
+    .moul { font-family: 'Moul', 'Kantumruy Pro', serif; }
+    .c-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; min-height: 82px; }
+    .c-car-slot { width: 156px; flex: 0 0 156px; }
+    .c-car-photo { width: 156px; height: 80px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1; display: block; }
+    .c-header { text-align: center; flex: 1; }
+    .c-header .kingdom { font-size: 22px; line-height: 1.3; }
+    .c-header .motto { font-size: 19px; margin-top: 2px; line-height: 1.3; }
+    .c-emblem { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 4px 0 6px; font-size: 15px; letter-spacing: 3px; color: var(--contract-blue); line-height: 1; }
+    .c-title { text-align: center; font-size: 21px; text-decoration: underline; margin: 4px 0 10px; }
+    .c-body { font-size: 19.5px; line-height: 1.44; }
+    .c-row { display: flex; align-items: baseline; width: 100%; margin-bottom: 5px; gap: 4px; white-space: nowrap; }
+    .c-row.indent { padding-left: 32px; }
+    .c-row.spec { padding-left: 42px; }
+    .c-row .spec-lbl { width: 235px; flex: 0 0 235px; }
+    .fill { flex: 1; border-bottom: 1.3px dotted var(--contract-blue); text-align: center; font-weight: 700; padding: 0 6px; line-height: 1.18; min-width: 36px; }
+    .fill.left { text-align: left; padding-left: 8px; }
+    .fill.fixed-sm { flex: 0 0 68px; }
+    .fill.fixed-md { flex: 0 0 106px; }
+    .c-para { margin: 6px 0; line-height: 1.52; font-size: 19.5px; }
+    .liability-line { display: flex; align-items: baseline; gap: 6px; flex-wrap: nowrap; white-space: nowrap; }
+    .liability-name { display: inline-block; border-bottom: 1.3px dotted var(--contract-blue); padding: 0 14px; font-weight: 700; min-width: 150px; text-align: center; }
+    .liability-sub { margin-top: 3px; font-size: 19.5px; }
+    .c-date-row { display: flex; justify-content: flex-end; align-items: baseline; gap: 4px; margin-top: 6px; font-size: 19.5px; }
+    .c-sig-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; margin-top: 10px; font-size: 17.5px; }
+    .c-sig-box { display: flex; flex-direction: column; align-items: center; }
+    .c-sig-space { height: 84px; width: 100%; display: flex; align-items: center; justify-content: center; }
+    .c-sig-space img { max-height: 80px; max-width: 95%; object-fit: contain; }
+    .c-sig-name { font-weight: 700; min-height: 26px; font-size: 19px; margin-top: 8px; }
+
+    .debt-contract-box {
+      margin-top: 10px; padding: 10px 14px; border: 1.5px dashed var(--contract-blue);
+      border-radius: 10px; background: #f8fafc; font-size: 15.5px; line-height: 1.5;
+    }
+
+    .id-page-center { height: 100%; min-height: 1040px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; text-align: center; }
+    .id-card-frame { width: 100%; max-width: 540px; border: 2px solid var(--contract-blue); border-radius: 12px; padding: 14px; background: #ffffff; }
+    .id-card-label { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+    .id-card-frame img { width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; display: block; margin: 0 auto; cursor: zoom-in; }
+
+    .docs-page-title { text-align: center; font-size: 20px; font-weight: 700; margin: 4px 0 14px; text-decoration: underline; }
+    .docs-one-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; min-height: 940px; width: 100%; }
+    .doc-item-large { width: 100%; max-width: 660px; border: 1.8px solid var(--contract-blue); border-radius: 12px; padding: 12px; background: #ffffff; text-align: center; }
+    .doc-item-large img { width: 100%; height: 415px; object-fit: contain; background: #ffffff; border-radius: 8px; display: block; cursor: zoom-in; }
+    .doc-caption { font-size: 14.5px; font-weight: 700; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .garage-print-box { background: white; padding: 28px; border: 1px solid #cbd5e1; max-width: 794px; margin: 0 auto; line-height: 1.9; }
+    .print-tip { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 8px 12px; border-radius: 8px; font-size: 12.5px; margin-bottom: 12px; }
+
+    @page { size: A4; margin: 5mm 8mm; }
+    @media print {
+      html, body { margin: 0 !important; padding: 0 !important; background: white !important; }
+      body * { visibility: hidden; }
+      .printing-active, .printing-active * { visibility: visible; }
+      .printing-active { position: fixed; left: 0; top: 0; width: 100%; border: none !important; padding: 0 !important; margin: 0 !important; }
+      .printing-active .contract-page { width: 100% !important; min-height: auto !important; border: none !important; padding: 4px 8px !important; box-shadow: none !important; }
+      .printing-active .contract-page.page-break { page-break-before: always; break-before: page; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="toastBanner" class="toast-banner no-print">✅ <span id="toastText">បានរក្សាទុកដោយជោគជ័យ</span></div>
+
+  <!-- AUTH SCREEN -->
+  <div id="authScreen" class="auth-wrap">
+    <div class="auth-card">
+      <div style="text-align:center;margin-bottom:14px;">
+        <h2 style="margin:0;color:#1e3a8a;">🚗 Car Garage Cloud</h2>
+        <p style="margin:6px 0 0;font-size:13px;color:#64748b;">ចុះឈ្មោះ ឬចូលប្រើតាមលេខទូរស័ព្ទ • មុខងារពេញលេញ • គ្រប់គ្រងសាខា</p>
+      </div>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tabLoginBtn" onclick="switchAuthTab('login')">ចូលប្រើ (Sign In)</button>
+        <button type="button" class="auth-tab" id="tabSignupBtn" onclick="switchAuthTab('signup')">បង្កើតគណនី (Sign Up)</button>
+      </div>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div style="margin-bottom:10px;"><label>លេខទូរស័ព្ទ</label><input type="tel" id="loginPhone" required placeholder="ឧ. 0966666011" /></div>
+        <div style="margin-bottom:14px;"><label>លេខសម្ងាត់ (PIN / Password)</label><input type="password" id="loginPin" required placeholder="••••••••" /></div>
+        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;">🔐 ចូលប្រើប្រព័ន្ធ</button>
+      </form>
+      <form id="signupForm" onsubmit="handleSignup(event)" style="display:none;">
+        <div style="margin-bottom:10px;"><label>ឈ្មោះអ្នកប្រើ / ឈ្មោះការ៉ាស</label><input type="text" id="signupName" required placeholder="ឧ. ការ៉ាសឡាន តាកែវ" /></div>
+        <div style="margin-bottom:10px;"><label>លេខទូរស័ព្ទ (ប្រើសម្រាប់ Login)</label><input type="tel" id="signupPhone" required placeholder="ឧ. 0966666011" /></div>
+        <div style="margin-bottom:14px;"><label>បង្កើតលេខសម្ងាត់ (យ៉ាងតិច ៤ ខ្ទង់)</label><input type="password" id="signupPin" minlength="4" required placeholder="••••••••" /></div>
+        <button type="submit" class="btn btn-success" style="width:100%;justify-content:center;">✨ បង្កើតគណនី</button>
+      </form>
+      <hr style="margin:18px 0;border:none;border-top:1px solid var(--border);" />
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="fbStatusText" style="font-size:12px;color:#64748b;">Firebase: Local Mode</span>
+        <button type="button" class="btn btn-light btn-sm" onclick="openFirebaseModal()">🔥 កំណត់ Firebase</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appScreen" class="container" style="display:none;">
+    <header class="no-print">
+      <div class="header-left">
+        <div class="setting-wrap">
+          <button type="button" class="setting-btn" onclick="toggleSettingMenu(event)">⚙️ Setting ▾</button>
+          <div class="setting-menu" id="settingMenu" onclick="event.stopPropagation()">
+            <div class="setting-section-title">ការកំណត់ & គ្រប់គ្រង</div>
+            <button type="button" onclick="closeSettingMenu();openSellerConfig()"><span>👤 អ្នកលក់ & អត្តសញ្ញាណប័ណ្ណ</span><span>›</span></button>
+            <button type="button" onclick="closeSettingMenu();openBranchSettingsModal()"><span>🏢 សាខា (ជ្រើស/បន្ថែម/កែ)</span><span id="menuBranchBadge">›</span></button>
+            <button type="button" onclick="closeSettingMenu();openHistoryModal()"><span>📊 ប្រវត្តិលក់ & របាយការណ៍</span><span>›</span></button>
+            <div class="setting-divider"></div>
+            <div class="setting-section-title">Cloud & Telegram</div>
+            <button type="button" onclick="closeSettingMenu();openFirebaseModal()"><span>🔥 Firebase Config</span><span>›</span></button>
+            <button type="button" onclick="closeSettingMenu();syncNow(true)"><span>🔄 Sync ទិន្នន័យ</span><span>›</span></button>
+            <button type="button" onclick="closeSettingMenu();openTelegramModal()"><span>📲 កំណត់ Telegram Bot</span><span id="tgMenuStatus">OFF</span></button>
+            <button type="button" onclick="closeSettingMenu();sendDailyReportToTelegram(true)"><span>📤 ផ្ញើរបាយការណ៍ប្រចាំថ្ងៃ</span><span>›</span></button>
+            <div class="setting-divider"></div>
+            <div class="setting-section-title">Backup & គណនី</div>
+            <button type="button" onclick="closeSettingMenu();exportBackup()"><span>⬇️ Backup (JSON)</span><span>›</span></button>
+            <label class="menu-item-lbl"><span>⬆️ Restore (JSON)</span><span>›</span><input type="file" accept=".json" style="display:none;" onchange="closeSettingMenu();importBackup(event)" /></label>
+            <div class="setting-divider"></div>
+            <button type="button" style="color:#dc2626;" onclick="closeSettingMenu();logout()"><span>🚪 ចាកចេញ</span><span>›</span></button>
+          </div>
+        </div>
+        <div>
+          <h1>🚗 ប្រព័ន្ធគ្រប់គ្រងការលក់ឡាន Car Garage</h1>
+          <p id="userHeaderInfo">គណនី: -</p>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="badge-pill" id="activeBranchPill">🏢 សាខាទាំងអស់</span>
+        <span class="badge-pill" id="syncBadge">💾 Local</span>
+        <span class="badge-pill" id="tgBadge">📲 TG: OFF</span>
+      </div>
+    </header>
+
+    <div id="dueAlertBanner" class="alert-banner no-print">
+      <strong>🔔 ការជូនដំណឹងកិច្ចសន្យាសងលុយ (មុន ១ ថ្ងៃ / ដល់កំណត់ / ហួសកំណត់):</strong>
+      <ul id="dueAlertList"></ul>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card"><div class="label">ឡាននៅក្នុងស្តុក</div><div class="value" id="statInStock">0</div></div>
+      <div class="stat-card"><div class="label">ឡានបានលក់រួច</div><div class="value" id="statSold" style="color:var(--success)">0</div></div>
+      <div class="stat-card"><div class="label">តម្លៃដើមស្តុកសរុប</div><div class="value" id="statTotalValue" style="color:var(--warning)">$0</div></div>
+      <div class="stat-card"><div class="label">ប្រាក់នៅខ្វះសរុប</div><div class="value" id="statTotalRemain" style="color:var(--danger)">$0</div></div>
+    </div>
+
+    <div class="tabs no-print">
+      <button class="tab-btn active" onclick="switchTab('stock', this)">📦 ស្តុកឡាន</button>
+      <button class="tab-btn" onclick="switchTab('add', this)">➕ ទិញឡានចូល</button>
+    </div>
+
+    <div id="tab-stock" class="panel active">
+      <div class="card">
+        <div class="filters">
+          <input type="text" id="searchInput" placeholder="ស្វែងរកតាម ម៉ាកឡាន ម៉ូដែល ផ្លាកលេខ ឬលេខក្រដាសពន្ធ..." oninput="renderCars()" />
+          <select id="filterType" onchange="renderCars()"><option value="all">ប្រភេទទាំងអស់</option><option value="plate">ឡានផ្លាកលេខ</option><option value="tax">ឡានក្រដាសពន្ធ</option></select>
+          <select id="filterStatus" onchange="renderCars()"><option value="all">ស្ថានភាពទាំងអស់</option><option value="stock">នៅស្តុក</option><option value="sold">លក់រួច</option></select>
+        </div>
+        <div id="carList" class="car-grid"></div>
+      </div>
+    </div>
+
+    <div id="tab-add" class="panel">
+      <div class="card">
+        <h3 style="margin-top:0;">➕ បញ្ចូលព័ត៌មានឡានទិញចូល</h3>
+        <form id="carForm" onsubmit="saveCar(event)">
+          <div class="grid">
+            <div><label>សាខា</label><select id="carBranch" required></select></div>
+            <div><label>ប្រភេទឡាន (ឯកសារ)</label><select id="carType" onchange="togglePlateBuilder('add')"><option value="plate">ឡានផ្លាកលេខ</option><option value="tax">ឡានក្រដាសពន្ធ</option></select></div>
+            <div><label>ម៉ាកឡាន (Brand)</label><select id="carMake" onchange="onMakeChange('add')" required></select></div>
+            <div>
+              <label>ម៉ូដែលឡាន (Model)</label>
+              <select id="carModelSelect" onchange="onModelSelectChange('add')"></select>
+              <input type="text" id="carModelCustom" style="display:none;margin-top:6px;" placeholder="វាយម៉ូដែលឡានដោយផ្ទាល់..." />
+            </div>
+            <div style="grid-column:span 2;">
+              <label id="codeLabel">ផ្លាកលេខឡាន (ខេត្ត + ក្បាល ២–៥ + អក្សរ - លេខ ៤ ខ្ទង់)</label>
+              <div id="addPlateBuilder" class="plate-builder">
+                <select id="addPlateProv" class="prov-sel"></select>
+                <select id="addPlateSeries" class="series-sel" title="ជ្រើសក្បាលផ្លាកលេខ ២ ដល់ ៥">
+                  <option value="2" selected>2</option>
+                  <option value="3">3</option>
+                  <option value="4">4</option>
+                  <option value="5">5</option>
+                </select>
+                <input type="text" id="addPlateLetters" class="plate-letters" maxlength="3" placeholder="AB" oninput="this.value=this.value.replace(/[^a-zA-Z]/g,'').toUpperCase()" />
+                <span class="plate-dash">-</span>
+                <input type="text" id="addPlateDigits" class="plate-digits" maxlength="4" placeholder="1234" oninput="this.value=this.value.replace(/\D/g,'')" />
+              </div>
+              <input type="text" id="carCodeTax" style="display:none;" placeholder="លេខសំគាល់ក្រដាសពន្ធ" />
+            </div>
+            <div><label>ឆ្នាំផលិត</label><input type="text" id="carYear" placeholder="ឧ. 2010" /></div>
+            <div><label>ពណ៌</label><input type="text" id="carColor" placeholder="ឧ. ស / ខ្មៅ / ទឹកប្រាក់" /></div>
+            <div><label>លេខតួ (Chassis / VIN)</label><input type="text" id="carChassis" /></div>
+            <div><label>លេខម៉ាស៊ីន (Engine No.)</label><input type="text" id="carEngine" /></div>
+            <div><label>តម្លៃដើមទិញចូល ($)</label><input type="number" id="carPrice" min="0" step="0.01" required /></div>
+            <div><label>តម្លៃលក់ចេញកំណត់ ($)</label><input type="number" id="carSalePrice" min="0" step="0.01" placeholder="ទុកទំនេរបាន" /></div>
+            <div><label>កំណត់ចំណាំ</label><input type="text" id="carNote" /></div>
+          </div>
+          <div style="margin-top:14px;">
+            <label>អាប់ឡូតរូបភាពឡាន - <span id="imgCount">0</span>/20</label>
+            <input type="file" id="carImages" accept="image/*" multiple onchange="handleImageUpload(event)" />
+            <div id="imgPreview" class="img-grid"></div>
+          </div>
+          <div class="doc-upload-box">
+            <label style="color:#1e3a8a;">📄 Upload រូបភាពឯកសារឡាន (ចុចរូបតូចមើលផ្ទាំងធំ • ២ រូប/ទំព័រទី ៣ លើ–ក្រោម) - <span id="docCount">0</span>/12</label>
+            <input type="file" id="carDocs" accept="image/*" multiple onchange="handleDocUpload(event)" />
+            <div id="docPreview" class="img-grid"></div>
+          </div>
+          <div style="margin-top:16px;"><button type="submit" class="btn btn-primary">💾 រក្សាទុកចូលស្តុក & ផ្ញើ Telegram</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: PAY DEBT / SETTLE -->
+  <div class="modal-backdrop" id="payDebtModal">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header">
+        <h3>💵 បង់ប្រាក់សងលុយខ្វះ</h3>
+        <button class="btn btn-light btn-sm" onclick="closeModal('payDebtModal')">✕ បិទ</button>
+      </div>
+      <form onsubmit="confirmPayDebt(event)">
+        <input type="hidden" id="payDebtSaleId" />
+        <div id="payDebtInfo" style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:13.5px;"></div>
+        <div style="margin-bottom:12px;">
+          <label>ចំនួនទឹកប្រាក់ដែលភ្ញៀវសងលើកនេះ ($)</label>
+          <input type="number" id="payDebtAmount" min="0" step="0.01" required />
+          <div style="margin-top:6px;display:flex;gap:6px;">
+            <button type="button" class="btn btn-light btn-sm" onclick="setPayFullDebt()">សងគ្រប់ (ខ្វះ $0)</button>
+          </div>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label>កំណត់ចំណាំបន្ថែម (បើមាន)</label>
+          <input type="text" id="payDebtNote" placeholder="ឧ. ទូទាត់គ្រប់ចំនួន ប្រគល់កាតគ្រីវិញ" />
+        </div>
+        <div style="text-align:right;">
+          <button type="submit" class="btn btn-success">✅ រក្សាទុកការសង & ព្រីនកិច្ចសន្យា</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: HISTORY & REPORTS -->
+  <div class="modal-backdrop" id="historyModal">
+    <div class="modal" style="max-width:1080px;">
+      <div class="modal-header">
+        <h3>📊 ប្រវត្តិលក់ & របាយការណ៍</h3>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-success btn-sm" onclick="sendDailyReportToTelegram(true)">📤 ផ្ញើរបាយការណ៍ប្រចាំថ្ងៃទៅ Telegram</button>
+          <button class="btn btn-light btn-sm" onclick="closeModal('historyModal')">✕ បិទ</button>
+        </div>
+      </div>
+      <div class="quick-ranges">
+        <button type="button" class="btn btn-light btn-sm" onclick="setQuickRange('today')">ថ្ងៃនេះ</button>
+        <button type="button" class="btn btn-light btn-sm" onclick="setQuickRange('2days')">២ ថ្ងៃចុងក្រោយ</button>
+        <button type="button" class="btn btn-light btn-sm" onclick="setQuickRange('month')">ខែនេះពេញ</button>
+        <button type="button" class="btn btn-light btn-sm" onclick="setQuickRange('all')">គ្រប់ពេលទាំងអស់</button>
+      </div>
+      <div class="filters">
+        <label style="margin:0;display:flex;align-items:center;gap:6px;">ពីថ្ងៃទី: <input type="date" id="dateFrom" onchange="renderHistory()" /></label>
+        <label style="margin:0;display:flex;align-items:center;gap:6px;">ដល់ថ្ងៃទី: <input type="date" id="dateTo" onchange="renderHistory()" /></label>
+        <input type="text" id="historySearch" placeholder="ឆែករកឈ្មោះអ្នកទិញ លេខទូរស័ព្ទ ឬម៉ាកឡាន..." oninput="renderHistory()" />
+      </div>
+      <div class="summary-strip">
+        <div class="summary-box"><small>ឡានលក់បាន (សរុប)</small><strong id="repCount">0 គ្រឿង</strong></div>
+        <div class="summary-box"><small>តម្លៃដើមសរុប</small><strong id="repCost">$0</strong></div>
+        <div class="summary-box"><small>ចំណូលលក់សរុប</small><strong id="repSales" style="color:var(--primary)">$0</strong></div>
+        <div class="summary-box"><small>ប្រាក់ចំណេញសុទ្ធ</small><strong id="repProfit" style="color:var(--success)">$0</strong></div>
+        <div class="summary-box"><small>ប្រាក់នៅខ្វះសរុប</small><strong id="repRemain" style="color:var(--danger)">$0</strong></div>
+      </div>
+      <div style="margin-top:12px;">
+        <h4 style="margin:0 0 8px;font-size:15px;color:#1e3a8a;">📅 របាយការណ៍បែងចែកមួយថ្ងៃៗ</h4>
+        <div id="dailyReportList"></div>
+      </div>
+      <div style="margin-top:16px;">
+        <h4 style="margin:0 0 8px;font-size:15px;color:#1e3a8a;">📄 បញ្ជីកិច្ចសន្យាលក់លម្អិត</h4>
+        <div id="salesHistoryList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DEBT NOTE & COLLATERAL DOCS -->
+  <div class="modal-backdrop" id="debtNoteModal">
+    <div class="modal" style="max-width:680px;">
+      <div class="modal-header">
+        <h3 id="debtNoteTitle">📝 ចំណាំពេលខ្វះលុយ & ឯកសារទុក</h3>
+        <button class="btn btn-light btn-sm" onclick="closeModal('debtNoteModal')">✕ បិទ</button>
+      </div>
+      <form onsubmit="saveDebtNoteModal(event)">
+        <input type="hidden" id="debtSaleId" />
+        <div id="debtSaleSummary" style="background:#fffbeb;border:1px solid #f59e0b;padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:13.5px;"></div>
+        <div style="margin-bottom:12px;">
+          <label>កំណត់ចំណាំដោយខ្លួនឯង (ឧ. ខ្វះ $1,000 ទុកកាតគ្រី)</label>
+          <textarea id="debtNoteInput" rows="3" placeholder="សរសេរកំណត់ចំណាំពេលខ្វះលុយ..."></textarea>
+        </div>
+        <div class="doc-upload-box" style="margin-top:0;">
+          <label style="color:#1e3a8a;">📎 អាប់ឡូតរូបកាតគ្រី / ឯកសារទុកពេលខ្វះលុយ</label>
+          <input type="file" accept="image/*" capture="environment" multiple onchange="handleDebtDocsUpload(event)" />
+          <div id="debtDocsPreview" class="img-grid"></div>
+        </div>
+        <div style="margin-top:14px;text-align:right;">
+          <button type="submit" class="btn btn-primary">💾 រក្សាទុកចំណាំ & ឯកសារ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: BRANCH SETTINGS -->
+  <div class="modal-backdrop" id="branchSettingsModal">
+    <div class="modal" style="max-width:540px;">
+      <div class="modal-header"><h3>🏢 គ្រប់គ្រងសាខា</h3><button class="btn btn-light btn-sm" onclick="closeModal('branchSettingsModal')">✕ បិទ</button></div>
+      <div style="margin-bottom:14px;">
+        <label>ជ្រើសរើសសាខាដែលកំពុងប្រើ</label>
+        <select id="activeBranchSelect" onchange="onBranchChange()"></select>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <input type="text" id="newBranchName" placeholder="ឈ្មោះសាខាថ្មី (ឧ. សាខាទី ២)" />
+        <button type="button" class="btn btn-primary btn-sm" onclick="addBranch()">+ បន្ថែម</button>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
+      <div style="margin-bottom:12px;">
+        <label>កែឈ្មោះសាខាដែលបានជ្រើស (Rename)</label>
+        <input type="text" id="editBranchNameInput" />
+      </div>
+      <div id="branchDeleteMoveWrap" style="margin-bottom:14px;display:none;">
+        <label style="color:#dc2626;">ផ្ទេរឡាន និងប្រវត្តិលក់ទៅសាខា (មុនលុប)</label>
+        <select id="moveBranchSelect"></select>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-danger btn-sm" onclick="deleteSelectedBranch()">🗑️ លុបសាខា</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveBranchRename()">💾 រក្សាទុកឈ្មោះ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TELEGRAM CONFIG -->
+  <div class="modal-backdrop" id="tgModal">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header"><h3>📲 កំណត់ Telegram Bot ស្វ័យប្រវត្តិ</h3><button class="btn btn-light btn-sm" onclick="closeModal('tgModal')">✕ បិទ</button></div>
+      <form onsubmit="saveTelegramConfig(event)">
+        <div style="margin-bottom:10px;">
+          <label>Bot Token (ពី @BotFather)</label>
+          <input type="text" id="tgBotToken" placeholder="123456789:ABCdefGhIjKlMnOpQrStUvWxYz" />
+        </div>
+        <div style="margin-bottom:10px;">
+          <label>Chat ID (Group / Channel / ផ្ទាល់ខ្លួន)</label>
+          <input type="text" id="tgChatId" placeholder="-1001234567890 ឬ 123456789" />
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;cursor:pointer;">
+          <input type="checkbox" id="tgEnabled" style="width:auto;" />
+          <span>បើកផ្ញើរបាយការណ៍អូតូ (ទិញចូល / កែព័ត៌មាន / ជួសជុល / លក់ចេញ)</span>
+        </label>
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-light btn-sm" onclick="testTelegramMessage()">🧪 Test ផ្ញើសារ</button>
+          <button type="submit" class="btn btn-primary">💾 រក្សាទុក</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT CAR IN STOCK -->
+  <div class="modal-backdrop" id="editCarModal">
+    <div class="modal">
+      <div class="modal-header"><h3>✏️ កែតម្រូវព័ត៌មានឡាន</h3><button class="btn btn-light btn-sm" onclick="closeModal('editCarModal')">✕ បិទ</button></div>
+      <form id="editCarForm" onsubmit="saveEditedCar(event)">
+        <input type="hidden" id="editCarId" />
+        <div class="grid">
+          <div><label>សាខា</label><select id="editCarBranch" required></select></div>
+          <div><label>ប្រភេទឡាន (ឯកសារ)</label><select id="editCarType" onchange="togglePlateBuilder('edit')"><option value="plate">ឡានផ្លាកលេខ</option><option value="tax">ឡានក្រដាសពន្ធ</option></select></div>
+          <div><label>ម៉ាកឡាន (Brand)</label><select id="editCarMake" onchange="onMakeChange('edit')" required></select></div>
+          <div>
+            <label>ម៉ូដែលឡាន (Model)</label>
+            <select id="editCarModelSelect" onchange="onModelSelectChange('edit')"></select>
+            <input type="text" id="editCarModelCustom" style="display:none;margin-top:6px;" placeholder="វាយម៉ូដែលឡានដោយផ្ទាល់..." />
+          </div>
+          <div style="grid-column:span 2;">
+            <label id="editCodeLabel">ផ្លាកលេខឡាន (ខេត្ត + ក្បាល ២–៥ + អក្សរ - លេខ ៤ ខ្ទង់)</label>
+            <div id="editPlateBuilder" class="plate-builder">
+              <select id="editPlateProv" class="prov-sel"></select>
+              <select id="editPlateSeries" class="series-sel" title="ជ្រើសក្បាលផ្លាកលេខ ២ ដល់ ៥">
+                <option value="2" selected>2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+              <input type="text" id="editPlateLetters" class="plate-letters" maxlength="3" placeholder="AB" oninput="this.value=this.value.replace(/[^a-zA-Z]/g,'').toUpperCase()" />
+              <span class="plate-dash">-</span>
+              <input type="text" id="editPlateDigits" class="plate-digits" maxlength="4" placeholder="1234" oninput="this.value=this.value.replace(/\D/g,'')" />
+            </div>
+            <input type="text" id="editCarCodeTax" style="display:none;" placeholder="លេខសំគាល់ក្រដាសពន្ធ" />
+          </div>
+          <div><label>ឆ្នាំផលិត</label><input type="text" id="editCarYear" /></div>
+          <div><label>ពណ៌</label><input type="text" id="editCarColor" /></div>
+          <div><label>លេខតួ (Chassis / VIN)</label><input type="text" id="editCarChassis" /></div>
+          <div><label>លេខម៉ាស៊ីន (Engine No.)</label><input type="text" id="editCarEngine" /></div>
+          <div><label>តម្លៃដើមទិញចូល ($)</label><input type="number" id="editCarPrice" min="0" step="0.01" required /></div>
+          <div><label>តម្លៃលក់ចេញកំណត់ ($)</label><input type="number" id="editCarSalePrice" min="0" step="0.01" /></div>
+          <div><label>កំណត់ចំណាំ</label><input type="text" id="editCarNote" /></div>
+        </div>
+        <div style="margin-top:14px;">
+          <label>រូបភាពឡាន - <span id="editImgCount">0</span>/20</label>
+          <input type="file" accept="image/*" multiple onchange="handleEditCarImages(event)" />
+          <div id="editImgPreview" class="img-grid"></div>
+        </div>
+        <div class="doc-upload-box">
+          <label style="color:#1e3a8a;">📄 រូបភាពឯកសារឡាន (ចុចរូបតូចមើលផ្ទាំងធំ) - <span id="editDocCount">0</span>/12</label>
+          <input type="file" accept="image/*" multiple onchange="handleEditCarDocs(event)" />
+          <div id="editDocPreview" class="img-grid"></div>
+        </div>
+        <div style="margin-top:16px;text-align:right;"><button type="submit" class="btn btn-primary">💾 រក្សាទុក & ផ្ញើ Telegram</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SELLER, ID CARD & BANNER CONFIG -->
+  <div class="modal-backdrop" id="sellerModal">
+    <div class="modal" style="max-width:740px;">
+      <div class="modal-header"><h3>⚙️ កំណត់ព័ត៌មានអ្នកលក់ • អត្តសញ្ញាណប័ណ្ណ • រូបក្បាលលិខិត</h3><button class="btn btn-light btn-sm" onclick="closeModal('sellerModal')">✕ បិទ</button></div>
+      <form onsubmit="saveSellerConfig(event)">
+        <h4 style="margin:0 0 8px;color:#1e40af;">១. ព័ត៌មានអ្នកលក់</h4>
+        <div class="grid">
+          <div><label>ឈ្មោះអ្នកលក់</label><input type="text" id="cfgSellerName" required /></div>
+          <div><label>ភេទ</label><select id="cfgSellerGender"><option value="ប្រុស">ប្រុស</option><option value="ស្រី">ស្រី</option></select></div>
+          <div><label>អាយុ (ឆ្នាំ)</label><input type="text" id="cfgSellerAge" /></div>
+          <div><label>មុខងារបច្ចុប្បន្ន</label><input type="text" id="cfgSellerJob" /></div>
+          <div><label>កាន់អត្តសញ្ញាណប័ណ្ណលេខ</label><input type="text" id="cfgSellerId" /></div>
+          <div><label>ទូរស័ព្ទលេខ</label><input type="text" id="cfgSellerPhone" /></div>
+        </div>
+        <div style="margin-top:10px;"><label>អាសយដ្ឋានបច្ចុប្បន្ន</label><input type="text" id="cfgSellerAddress" /></div>
+        <h4 style="margin:16px 0 8px;color:#1e40af;">២. រូបអត្តសញ្ញាណប័ណ្ណអ្នកលក់ (ទំព័រទី ២)</h4>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="file" accept="image/*" capture="environment" onchange="uploadSellerIdImg(event)" style="max-width:340px;" />
+          <button type="button" class="btn btn-danger btn-sm" onclick="clearSellerIdImg()">🗑️ លុបរូប</button>
+        </div>
+        <img id="prevSellerIdImg" onclick="openSingleLightbox(this.src)" style="display:none;max-width:280px;max-height:150px;margin-top:8px;border-radius:8px;border:1px solid #cbd5e1;cursor:zoom-in;" alt="Seller ID" />
+        <h4 style="margin:16px 0 8px;color:#1e40af;">៣. រូបឡានលើលិខិតទិញលក់ (អាប់ឡូត/លុបចេញបាន)</h4>
+        <div class="banner-upload-grid">
+          <div class="banner-upload-card">
+            <label>រូបខាងឆ្វេង</label>
+            <input type="file" accept="image/*" onchange="uploadBannerImg('left', event)" />
+            <div style="margin-top:6px;"><button type="button" class="btn btn-danger btn-sm" onclick="clearBannerImg('left')">🗑️ លុបរូបឆ្វេង</button></div>
+            <img id="prevBannerLeft" class="banner-preview-img" style="display:none;" alt="Left banner" />
+          </div>
+          <div class="banner-upload-card">
+            <label>រូបខាងស្តាំ</label>
+            <input type="file" accept="image/*" onchange="uploadBannerImg('right', event)" />
+            <div style="margin-top:6px;"><button type="button" class="btn btn-danger btn-sm" onclick="clearBannerImg('right')">🗑️ លុបរូបស្តាំ</button></div>
+            <img id="prevBannerRight" class="banner-preview-img" style="display:none;" alt="Right banner" />
+          </div>
+        </div>
+        <h4 style="margin:16px 0 8px;color:#0f766e;">៤. ព័ត៌មានការ៉ាសផ្ទាល់ខ្លួន</h4>
+        <div class="grid">
+          <div><label>ឈ្មោះការ៉ាស</label><input type="text" id="cfgGarageName" /></div>
+          <div><label>លេខទូរស័ព្ទការ៉ាស</label><input type="text" id="cfgGaragePhone" /></div>
+        </div>
+        <div style="margin-top:10px;"><label>អាសយដ្ឋានការ៉ាស</label><input type="text" id="cfgGarageAddress" /></div>
+        <div style="margin-top:16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn btn-light" onclick="printGarageInfo()">🖨️ ព្រីនព័ត៌មានការ៉ាស</button>
+          <button type="submit" class="btn btn-primary">💾 រក្សាទុក</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: DETAIL & REPAIRS -->
+  <div class="modal-backdrop" id="detailModal">
+    <div class="modal">
+      <div class="modal-header"><h3 id="detailTitle">ព័ត៌មានឡាន & ជួសជុល</h3><button class="btn btn-light btn-sm" onclick="closeModal('detailModal')">✕ បិទ</button></div>
+      <div id="detailContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: SELL / EDIT -->
+  <div class="modal-backdrop" id="sellModal">
+    <div class="modal">
+      <div class="modal-header"><h3 id="sellModalTitle">📝 បំពេញព័ត៌មានលក់ចេញ</h3><button class="btn btn-light btn-sm" onclick="closeModal('sellModal')">✕ បិទ</button></div>
+      <form id="sellForm" onsubmit="confirmSale(event)">
+        <input type="hidden" id="sellCarId" /><input type="hidden" id="editSaleId" />
+        <div id="sellCarInfo" style="background:#eff6ff;border:1px solid #bfdbfe;padding:10px;border-radius:8px;margin-bottom:12px;font-size:13px;"></div>
+        <h4 style="margin:8px 0;color:#1e40af;font-size:14px;">១. ព័ត៌មានរថយន្ត (ទាញពីស្តុកស្វ័យប្រវត្តិ)</h4>
+        <div class="grid">
+          <div><label>ពណ៌</label><input type="text" id="sCarColor" /></div>
+          <div><label>ឆ្នាំផលិត</label><input type="text" id="sCarYear" /></div>
+          <div><label>លេខតួ</label><input type="text" id="sCarChassis" /></div>
+          <div><label>លេខម៉ាស៊ីន</label><input type="text" id="sCarEngine" /></div>
+          <div><label>ស្លាកលេខ</label><input type="text" id="sCarPlate" /></div>
+          <div><label>លេខសំគាល់ក្រដាសពន្ធ</label><input type="text" id="sCarTax" /></div>
+        </div>
+        <h4 style="margin:14px 0 8px;color:#1e40af;font-size:14px;">២. ព័ត៌មានអ្នកទិញ</h4>
+        <div class="grid">
+          <div><label>លក់អោយទៅឈ្មោះ</label><input type="text" id="buyerName" required /></div>
+          <div><label>ភេទ</label><select id="buyerGender"><option value="ប្រុស">ប្រុស</option><option value="ស្រី">ស្រី</option></select></div>
+          <div><label>អាយុ</label><input type="text" id="buyerAge" /></div>
+          <div><label>មុខងារបច្ចុប្បន្ន</label><input type="text" id="buyerJob" /></div>
+          <div><label>កាន់អត្តសញ្ញាណប័ណ្ណលេខ</label><input type="text" id="buyerIdNum" required /></div>
+          <div><label>ទូរស័ព្ទលេខ</label><input type="text" id="buyerPhone" required /></div>
+        </div>
+        <div style="margin-top:8px;"><label>អាសយដ្ឋានបច្ចុប្បន្ន</label><input type="text" id="buyerAddress" required /></div>
+        <h4 style="margin:14px 0 8px;color:#1e40af;font-size:14px;">៣. តម្លៃ និងការទូទាត់</h4>
+        <div class="grid">
+          <div><label>តម្លៃលក់សរុប ($)</label><input type="number" id="salePrice" min="0" step="0.01" required oninput="autoRemain()" /></div>
+          <div><label>កក់មុន / សងរួច ($)</label><input type="number" id="saleDeposit" min="0" step="0.01" value="0" oninput="autoRemain()" /></div>
+          <div><label>នៅខ្វះ ($)</label><input type="number" id="saleRemain" min="0" step="0.01" value="0" required /></div>
+          <div><label>សន្យាសងគ្រប់នៅថ្ងៃទី</label><input type="date" id="saleDueDate" /></div>
+        </div>
+
+        <div class="debt-note-box">
+          <label style="color:#92400e;">📝 ចំណាំពេលខ្វះលុយ (សរសេរដោយខ្លួនឯង ឧ. ខ្វះ $1,000 ទុកកាតគ្រី)</label>
+          <input type="text" id="saleDebtNote" placeholder="បញ្ចូលកំណត់ចំណាំពេលខ្វះលុយ..." />
+          <div style="margin-top:8px;">
+            <label style="color:#92400e;">📎 អាប់ឡូតរូបកាតគ្រី / ឯកសារទុកពេលខ្វះលុយ</label>
+            <input type="file" accept="image/*" capture="environment" multiple onchange="handleSaleDebtDocsUpload(event)" />
+            <div id="saleDebtDocsPreview" class="img-grid"></div>
+          </div>
+        </div>
+
+        <h4 style="margin:14px 0 8px;color:#1e40af;font-size:14px;">៤. ឈ្មោះសាក្សី</h4>
+        <div class="grid">
+          <div><label>សាក្សីអ្នកលក់</label><input type="text" id="sellerWitnessName" /></div>
+          <div><label>សាក្សីអ្នកទិញ</label><input type="text" id="buyerWitnessName" /></div>
+        </div>
+        <h4 style="margin:14px 0 8px;color:#1e40af;font-size:14px;">៥. ក្រយ៉ៅដៃ (អាប់ឡូតរូបពីទូរស័ព្ទ ឬ ស្កេនម៉ាស៊ីនក្រយ៉ៅដៃ)</h4>
+        <div class="thumb-grid">
+          <div class="thumb-card">
+            <label class="title">១. ស្នាមមេដៃអ្នកលក់</label>
+            <div class="thumb-btns">
+              <label class="btn btn-light btn-sm" style="margin:0;cursor:pointer;">📷 អាប់ឡូត <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="uploadThumb('seller', event)" /></label>
+              <button type="button" class="btn btn-primary btn-sm" onclick="scanFingerprintDevice('seller')">🖐️ ស្កេន</button>
+            </div>
+            <div class="thumb-preview" id="prev-seller">គ្មានរូបមេដៃ</div>
+          </div>
+          <div class="thumb-card">
+            <label class="title">២. សាក្សីអ្នកលក់</label>
+            <div class="thumb-btns">
+              <label class="btn btn-light btn-sm" style="margin:0;cursor:pointer;">📷 អាប់ឡូត <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="uploadThumb('sellerWitness', event)" /></label>
+              <button type="button" class="btn btn-primary btn-sm" onclick="scanFingerprintDevice('sellerWitness')">🖐️ ស្កេន</button>
+            </div>
+            <div class="thumb-preview" id="prev-sellerWitness">គ្មានរូបមេដៃ</div>
+          </div>
+          <div class="thumb-card">
+            <label class="title">៣. សាក្សីអ្នកទិញ</label>
+            <div class="thumb-btns">
+              <label class="btn btn-light btn-sm" style="margin:0;cursor:pointer;">📷 អាប់ឡូត <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="uploadThumb('buyerWitness', event)" /></label>
+              <button type="button" class="btn btn-primary btn-sm" onclick="scanFingerprintDevice('buyerWitness')">🖐️ ស្កេន</button>
+            </div>
+            <div class="thumb-preview" id="prev-buyerWitness">គ្មានរូបមេដៃ</div>
+          </div>
+          <div class="thumb-card">
+            <label class="title">៤. ស្នាមមេដៃអ្នកទិញ</label>
+            <div class="thumb-btns">
+              <label class="btn btn-light btn-sm" style="margin:0;cursor:pointer;">📷 អាប់ឡូត <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="uploadThumb('buyer', event)" /></label>
+              <button type="button" class="btn btn-primary btn-sm" onclick="scanFingerprintDevice('buyer')">🖐️ ស្កេន</button>
+            </div>
+            <div class="thumb-preview" id="prev-buyer">គ្មានរូបមេដៃ</div>
+          </div>
+        </div>
+        <div class="doc-upload-box" id="editSaleDocsBox">
+          <label style="color:#1e3a8a;">📄 រូបភាពឯកសារឡាន - <span id="editSaleDocCount">0</span>/12</label>
+          <input type="file" id="editSaleDocsInput" accept="image/*" capture="environment" multiple onchange="handleEditSaleDocUpload(event)" />
+          <div id="editSaleDocPreview" class="img-grid"></div>
+        </div>
+        <div style="margin-top:12px;">
+          <label>រូបអត្តសញ្ញាណប័ណ្ណអ្នកទិញ (ទំព័រទី ២)</label>
+          <input type="file" id="buyerIdImg" accept="image/*" capture="environment" onchange="previewBuyerId(event)" />
+          <img id="buyerIdPreview" onclick="if(this.src) openSingleLightbox(this.src)" style="display:none;max-width:260px;margin-top:8px;border-radius:8px;border:1px solid #cbd5e1;cursor:zoom-in;" />
+        </div>
+        <div style="margin-top:16px;text-align:right;"><button type="submit" class="btn btn-success" id="sellSubmitBtn">✅ បញ្ជាក់ការលក់ & បង្កើតលិខិតទិញលក់</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MULTI-PAGE CONTRACT -->
+  <div class="modal-backdrop" id="contractModal">
+    <div class="modal" style="max-width:920px;">
+      <div class="modal-header no-print">
+        <h3>📄 លិខិតទិញលក់រថយន្ត (A4)</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-warning btn-sm" id="contractEditBtn">✏️ កែប្រែព័ត៌មាន</button>
+          <button class="btn btn-success btn-sm" id="downloadPdfBtn" onclick="downloadContractPdf()">⬇️ ទាញយក PDF</button>
+          <button class="btn btn-primary btn-sm" onclick="printElement('printArea')">🖨️ បោះពុម្ព</button>
+          <button class="btn btn-light btn-sm" onclick="closeModal('contractModal')">✕ បិទ</button>
+        </div>
+      </div>
+      <div class="print-tip no-print">💡 ទំព័រទី ១: កិច្ចសន្យា • ទំព័រទី ២: អត្តសញ្ញាណប័ណ្ណ • ទំព័រទី ៣+: ឯកសារឡាន & ឯកសារទុកពេលខ្វះលុយ។</div>
+      <div id="printArea" class="contract-stack"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: GARAGE PRINT -->
+  <div class="modal-backdrop" id="garagePrintModal">
+    <div class="modal" style="max-width:840px;">
+      <div class="modal-header no-print"><h3>🏢 ព័ត៌មានការ៉ាសផ្ទាល់ខ្លួន</h3><button class="btn btn-light btn-sm" onclick="closeModal('garagePrintModal')">✕ បិទ</button></div>
+      <div id="garagePrintArea" class="garage-print-box"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: FIREBASE CONFIG -->
+  <div class="modal-backdrop" id="fbModal">
+    <div class="modal" style="max-width:560px;">
+      <div class="modal-header"><h3>🔥 កំណត់ Firebase Firestore Config</h3><button class="btn btn-light btn-sm" onclick="closeModal('fbModal')">✕ បិទ</button></div>
+      <form onsubmit="saveFirebaseConfig(event)">
+        <div class="grid">
+          <div><label>apiKey</label><input type="text" id="fbApiKey" required /></div>
+          <div><label>authDomain</label><input type="text" id="fbAuthDomain" required /></div>
+          <div><label>projectId</label><input type="text" id="fbProjectId" required /></div>
+          <div><label>appId</label><input type="text" id="fbAppId" /></div>
+        </div>
+        <div style="margin-top:14px;display:flex;justify-content:space-between;">
+          <button type="button" class="btn btn-danger btn-sm" onclick="clearFirebaseConfig()">លុប Config</button>
+          <button type="submit" class="btn btn-primary">💾 រក្សាទុក & ភ្ជាប់</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX -->
+  <div class="lightbox" id="lightbox" onclick="if(event.target.id==='lightbox') closeLightbox()">
+    <button class="lb-close" onclick="closeLightbox()">✕ បិទ</button>
+    <div class="lightbox-stage">
+      <button class="lb-nav lb-prev" id="lbPrevBtn" onclick="moveLightbox(-1)">❮</button>
+      <img id="lbImage" src="" alt="Preview" />
+      <button class="lb-nav lb-next" id="lbNextBtn" onclick="moveLightbox(1)">❯</button>
+    </div>
+    <div class="lb-counter" id="lbCounter">1 / 1</div>
+  </div>
+
+  <script>
+    const CAMBODIA_PROVINCES = [
+      "ភ្នំពេញ", "បន្ទាយមានជ័យ", "បាត់ដំបង", "កំពង់ចាម", "កំពង់ឆ្នាំង",
+      "កំពង់ស្ពឺ", "កំពង់ធំ", "កំពត", "កណ្តាល", "កោះកុង",
+      "ក្រចេះ", "មណ្ឌលគិរី", "ឧត្តរមានជ័យ", "ប៉ៃលិន", "ព្រះសីហនុ",
+      "ព្រះវិហារ", "ព្រៃវែង", "ពោធិ៍សាត់", "រតនគិរី", "សៀមរាប",
+      "ស្ទឹងត្រែង", "ស្វាយរៀង", "តាកែវ", "ត្បូងឃ្មុំ", "កែប"
+    ];
+
+    const CAMBODIA_CARS = {
+      "Toyota": ["Prius", "Camry", "Corolla", "RAV4", "Highlander", "Hilux Revo", "Hilux Vigo", "Land Cruiser", "Fortuner", "Alphard", "Vellfire", "Corolla Cross", "Yaris", "Tacoma", "Tundra"],
+      "Lexus": ["LX570", "LX600", "LX700h", "RX300", "RX330", "RX350", "RX450h", "RX500h", "GX460", "GX550", "NX200t", "NX300", "NX350h", "ES300h", "ES350", "IS250", "LS460", "LS500"],
+      "Range Rover": ["Range Rover Vogue", "Range Rover Autobiography", "Range Rover Sport", "Evoque", "Velar"],
+      "Land Rover": ["Defender", "Discovery", "Discovery Sport", "LR4"],
+      "BYD": ["Atto 3", "Dolphin", "Seal", "Sealion 6", "Sealion 7", "Seagull", "Seal 5 Hybrid", "M9 Hybrid"],
+      "GAC": ["Aion Y Plus", "Aion V", "Trumpchi GS8", "Trumpchi M6", "Trumpchi M8", "Emkoo"],
+      "MG": ["MG ZS", "MG HS", "MG4 EV", "MG5", "Cyberster"],
+      "Ford": ["Ranger", "Ranger Raptor", "Ranger Wildtrak", "Everest", "Territory"],
+      "Mitsubishi": ["Triton", "Pajero Sport", "Xpander", "Outlander"],
+      "Hyundai": ["Tucson", "Santa Fe", "Creta", "Staria", "IONIQ 5", "Elantra"],
+      "Kia": ["Sportage", "Sorento", "Carnival", "Seltos", "EV6"],
+      "Changan": ["CS75 Plus", "Uni-K", "Uni-V", "Deepal S07"],
+      "Chery": ["Tiggo 8", "Tiggo 7", "Omoda 5", "Jaecoo J7"],
+      "GWM / Haval / Tank": ["Haval H6", "Tank 300", "Tank 500", "Cannon Pickup"],
+      "Honda": ["CR-V", "Civic", "Accord", "HR-V", "BR-V"],
+      "Mazda": ["CX-5", "CX-8", "CX-30", "Mazda 3"],
+      "Nissan": ["Navara", "Terra", "X-Trail"],
+      "Mercedes-Benz": ["C-Class", "E-Class", "S-Class", "GLC", "GLE", "GLS"],
+      "BMW": ["3 Series", "5 Series", "7 Series", "X5", "X7"],
+      "Porsche": ["Cayenne", "Macan", "Panamera"],
+      "ផ្សេងៗ (Other)": []
+    };
+
+    const REPAIR_PRESETS = [
+      "ដូរប្រេងម៉ាស៊ីន", "ដូរកង់", "ធ្វើម៉ាស៊ីនត្រជាក់", "ជួសជុលកាង",
+      "ដូរហ្វ្រាំង", "ប៉ូលាឡាន", "ដូរអាគុយ", "ជួសជុលជើងក្រោម",
+      "ដូរប្រេងប្រអប់លេខ", "លាងម៉ាស៊ីន", "បាញ់ថ្នាំ / លាបថ្នាំ", "ដូរតម្រងខ្យល់ / តម្រងប្រេង"
+    ];
+
+    let db = null, currentUser = null;
+    let branches = [{ id: 'BR-1', name: 'សាខាទី ១' }];
+    let activeBranchId = 'ALL';
+    let cars = [], sales = [];
+    let sellerConfig = {
+      sellerName: '', gender: 'ប្រុស', age: '', job: 'ម្ចាស់ហ្គារ៉ាសឡាន', idNum: '', phone: '', address: '',
+      garageName: 'Car Garage', garagePhone: '', garageAddress: '',
+      bannerLeftImg: '', bannerRightImg: '', sellerIdImg: ''
+    };
+    let telegramConfig = { botToken: '', chatId: '', enabled: false };
+    let tempImages = [], tempDocs = [], tempEditSaleDocs = [], tempSaleDebtDocs = [], tempDebtModalDocs = [], tempBuyerIdImg = '';
+    let editCarTempImages = [], editCarTempDocs = [];
+    let tempThumbs = { seller: '', sellerWitness: '', buyerWitness: '', buyer: '' };
+    let activeDetailCarId = null, selectedRepairPresets = [], lbImages = [], lbIndex = 0, currentContractSaleId = null;
+
+    function showToast(msg) {
+      toastText.textContent = msg || 'បានរក្សាទុកដោយជោគជ័យ';
+      toastBanner.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toastBanner.classList.remove('show'), 3200);
+    }
+
+    function normPhone(p) { return (p || '').replace(/\D+/g, ''); }
+    function fmtMoney(n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+    function getRepairTotal(c) { return (c.repairs || []).reduce((s, r) => s + Number(r.cost || 0), 0); }
+    function getCostTotal(c) { return Number(c.price || 0) + getRepairTotal(c); }
+    function toIso(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function branchName(id) { return (branches.find(b => b.id === id) || {}).name || 'សាខាទី ១'; }
+
+    function toggleSettingMenu(e) { e.stopPropagation(); settingMenu.classList.toggle('open'); }
+    function closeSettingMenu() { settingMenu.classList.remove('open'); }
+    document.addEventListener('click', () => {
+      closeSettingMenu();
+      document.querySelectorAll('.dropdown').forEach(d => d.classList.remove('open'));
+    });
+
+    /* TELEGRAM */
+    function loadTelegramConfig() {
+      if (!currentUser) return;
+      const raw = localStorage.getItem(`garage_tg_${currentUser.phone}`);
+      telegramConfig = raw ? JSON.parse(raw) : { botToken: '', chatId: '', enabled: false };
+      updateTelegramBadge();
+    }
+    function openTelegramModal() {
+      tgBotToken.value = telegramConfig.botToken || '';
+      tgChatId.value = telegramConfig.chatId || '';
+      tgEnabled.checked = !!telegramConfig.enabled;
+      tgModal.classList.add('open');
+    }
+    async function saveTelegramConfig(e) {
+      e.preventDefault();
+      telegramConfig = { botToken: tgBotToken.value.trim(), chatId: tgChatId.value.trim(), enabled: tgEnabled.checked };
+      if (currentUser) localStorage.setItem(`garage_tg_${currentUser.phone}`, JSON.stringify(telegramConfig));
+      updateTelegramBadge(); closeModal('tgModal'); showToast('បានរក្សាទុក Telegram Config ដោយជោគជ័យ');
+    }
+    function updateTelegramBadge() {
+      const active = !!(telegramConfig.enabled && telegramConfig.botToken && telegramConfig.chatId);
+      tgBadge.textContent = active ? '📲 TG: ON' : '📲 TG: OFF';
+      tgMenuStatus.textContent = active ? 'ON' : 'OFF';
+    }
+    async function sendTelegramMessage(text, force = false) {
+      if (!telegramConfig.botToken || !telegramConfig.chatId) { if (force) alert('សូមកំណត់ Telegram Bot ជាមុន។'); return false; }
+      if (!force && !telegramConfig.enabled) return false;
+      try {
+        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(telegramConfig.botToken)}/sendMessage`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: telegramConfig.chatId, text, parse_mode: 'HTML' })
+        });
+        const data = await res.json();
+        return !!data.ok;
+      } catch (_) { return false; }
+    }
+    async function testTelegramMessage() {
+      const token = tgBotToken.value.trim(), chatId = tgChatId.value.trim();
+      if (!token || !chatId) return alert('សូមបំពេញ Bot Token និង Chat ID។');
+      telegramConfig = { botToken: token, chatId, enabled: true };
+      const ok = await sendTelegramMessage(`✅ <b>Test Car Garage</b>\n📅 ${new Date().toLocaleString('km-KH')}`, true);
+      if (ok) showToast('ផ្ញើសារ Test ទៅ Telegram បានជោគជ័យ');
+    }
+    async function sendDailyReportToTelegram(force = false) {
+      const todayIso = toIso(new Date());
+      const todaySales = sales.filter(s => s.saleDateIso === todayIso);
+      const saleSum = todaySales.reduce((a,b) => a + Number(b.salePrice || 0), 0);
+      const costSum = todaySales.reduce((a,b) => a + Number(b.costTotal || 0), 0);
+      const remainSum = todaySales.reduce((a,b) => a + Number(b.remain || 0), 0);
+      const ok = await sendTelegramMessage(`📊 <b>របាយការណ៍ប្រចាំថ្ងៃ (${todayIso})</b>\n• លក់បាន: <b>${todaySales.length} គ្រឿង</b>\n• ចំណូល: <b>${fmtMoney(saleSum)}</b>\n• ចំណេញ: <b>${fmtMoney(saleSum - costSum)}</b>\n• ខ្វះ: <b>${fmtMoney(remainSum)}</b>`, force);
+      if (ok && force) showToast('បានផ្ញើរបាយការណ៍ប្រចាំថ្ងៃដោយជោគជ័យ');
+    }
+
+    function isCardDoc(d) {
+      if (!d) return false;
+      if (d.isCard) return true;
+      const n = (d.name || '').toLowerCase();
+      return n.includes('កាតគ្រី') || n.includes('ប័ណ្ណសម្គាល់') || n.includes('card') || n.includes('id');
+    }
+    function normalizeDoc(item) {
+      if (typeof item === 'string') return { name: 'ឯកសារឡាន', src: item, isCard: false };
+      return { name: item.name || 'ឯកសារឡាន', src: item.src, isCard: !!item.isCard };
+    }
+
+    function openSingleLightbox(src) {
+      if (!src) return;
+      lbImages = [src]; lbIndex = 0; lbImage.src = src;
+      lbPrevBtn.style.display = 'none'; lbNextBtn.style.display = 'none';
+      lbCounter.textContent = '1 / 1'; lightbox.classList.add('open');
+    }
+    function openLightboxList(srcs, i = 0) {
+      if (!srcs || !srcs.length) return;
+      lbImages = srcs; lbIndex = Math.max(0, Math.min(i, srcs.length - 1));
+      lbImage.src = lbImages[lbIndex];
+      const multi = lbImages.length > 1;
+      lbPrevBtn.style.display = multi ? 'block' : 'none'; lbNextBtn.style.display = multi ? 'block' : 'none';
+      lbCounter.textContent = `${lbIndex+1} / ${lbImages.length}`; lightbox.classList.add('open');
+    }
+    function moveLightbox(s) { lbIndex = (lbIndex + s + lbImages.length) % lbImages.length; lbImage.src = lbImages[lbIndex]; lbCounter.textContent = `${lbIndex+1} / ${lbImages.length}`; }
+    function closeLightbox() { lightbox.classList.remove('open'); }
+
+    function initProvinceDropdowns() {
+      const opts = CAMBODIA_PROVINCES.map(p => `<option value="${p}">${p}</option>`).join('');
+      addPlateProv.innerHTML = opts; editPlateProv.innerHTML = opts;
+      addPlateProv.value = 'ភ្នំពេញ'; editPlateProv.value = 'ភ្នំពេញ';
+    }
+    function buildPlateString(prov, series, letters, digits) {
+      const p = (prov || 'ភ្នំពេញ').trim();
+      const s = ['2', '3', '4', '5'].includes(String(series)) ? String(series) : '2';
+      const l = (letters || '').replace(/[^a-zA-Z]/g, '').toUpperCase();
+      const d = (digits || '').replace(/\D/g, '');
+      if (!l && !d) return `${p} ${s}`;
+      return `${p} ${s}${l}${d ? '-' + d : ''}`;
+    }
+    function parsePlateString(code) {
+      const raw = (code || '').trim();
+      let prov = 'ភ្នំពេញ', series = '2', letters = '', digits = '';
+      for (const p of CAMBODIA_PROVINCES) {
+        if (raw.startsWith(p)) {
+          prov = p;
+          const rest = raw.slice(p.length).trim();
+          const m = rest.match(/^([2-5])?\s*([A-Za-z]{0,3})-?(\d{0,4})$/);
+          if (m) {
+            series = m[1] || '2';
+            letters = (m[2] || '').toUpperCase();
+            digits = m[3] || '';
+          }
+          break;
+        }
+      }
+      return { prov, series, letters, digits };
+    }
+    function togglePlateBuilder(mode) {
+      if (mode === 'add') {
+        const isPlate = carType.value === 'plate';
+        addPlateBuilder.style.display = isPlate ? 'flex' : 'none'; carCodeTax.style.display = isPlate ? 'none' : 'block';
+        codeLabel.textContent = isPlate ? 'ផ្លាកលេខឡាន (ខេត្ត + ក្បាល ២–៥ + អក្សរ - លេខ ៤ ខ្ទង់)' : 'លេខសំគាល់ក្រដាសពន្ធ';
+      } else {
+        const isPlate = editCarType.value === 'plate';
+        editPlateBuilder.style.display = isPlate ? 'flex' : 'none'; editCarCodeTax.style.display = isPlate ? 'none' : 'block';
+        editCodeLabel.textContent = isPlate ? 'ផ្លាកលេខឡាន (ខេត្ត + ក្បាល ២–៥ + អក្សរ - លេខ ៤ ខ្ទង់)' : 'លេខសំគាល់ក្រដាសពន្ធ';
+      }
+    }
+
+    function initMakeDropdowns() {
+      const opts = Object.keys(CAMBODIA_CARS).map(m => `<option value="${m}">${m}</option>`).join('');
+      carMake.innerHTML = opts; editCarMake.innerHTML = opts;
+      onMakeChange('add');
+    }
+    function onMakeChange(mode) {
+      const makeVal = mode === 'edit' ? editCarMake.value : carMake.value;
+      const models = CAMBODIA_CARS[makeVal] || [];
+      const sel = mode === 'edit' ? editCarModelSelect : carModelSelect;
+      const customInp = mode === 'edit' ? editCarModelCustom : carModelCustom;
+      if (!models.length) {
+        sel.innerHTML = `<option value="__CUSTOM__" selected>វាយម៉ូដែលដោយផ្ទាល់...</option>`;
+        customInp.style.display = 'block';
+        return;
+      }
+      sel.innerHTML = models.map(md => `<option value="${md}">${md}</option>`).join('') + `<option value="__CUSTOM__">ផ្សេងៗ (វាយដោយផ្ទាល់...)</option>`;
+      customInp.style.display = 'none';
+      customInp.value = '';
+    }
+    function onModelSelectChange(mode) {
+      const sel = mode === 'edit' ? editCarModelSelect : carModelSelect;
+      const customInp = mode === 'edit' ? editCarModelCustom : carModelCustom;
+      if (sel.value === '__CUSTOM__') {
+        customInp.style.display = 'block';
+        customInp.focus();
+      } else {
+        customInp.style.display = 'none';
+        customInp.value = '';
+      }
+    }
+    function getSelectedModel(mode) {
+      const sel = mode === 'edit' ? editCarModelSelect : carModelSelect;
+      const customInp = mode === 'edit' ? editCarModelCustom : carModelCustom;
+      if (sel.value === '__CUSTOM__') return customInp.value.trim();
+      return sel.value.trim();
+    }
+    function setSelectedModel(mode, modelName) {
+      const makeVal = mode === 'edit' ? editCarMake.value : carModelSelect;
+      const makeName = mode === 'edit' ? editCarMake.value : carMake.value;
+      const models = CAMBODIA_CARS[makeName] || [];
+      const sel = mode === 'edit' ? editCarModelSelect : carModelSelect;
+      const customInp = mode === 'edit' ? editCarModelCustom : carModelCustom;
+      const found = models.find(m => m.toLowerCase() === (modelName || '').trim().toLowerCase());
+      if (found) {
+        sel.value = found;
+        customInp.style.display = 'none';
+        customInp.value = '';
+      } else {
+        sel.value = '__CUSTOM__';
+        customInp.style.display = 'block';
+        customInp.value = modelName || '';
+      }
+    }
+
+    function initFirebaseFromStorage() {
+      const raw = localStorage.getItem('garage_fb_config');
+      if (!raw) { db = null; fbStatusText.textContent = 'Firebase: Local Mode'; syncBadge.textContent = '💾 Local'; return; }
+      try {
+        const cfg = JSON.parse(raw);
+        const app = firebase.apps.length ? firebase.apps[0] : firebase.initializeApp(cfg);
+        db = firebase.firestore(app);
+        fbStatusText.textContent = `Firebase: Connected (${cfg.projectId})`; syncBadge.textContent = '🔥 Firestore';
+      } catch (_) { db = null; fbStatusText.textContent = 'Firebase: Error'; }
+    }
+    function openFirebaseModal() {
+      const cfg = JSON.parse(localStorage.getItem('garage_fb_config') || '{}');
+      fbApiKey.value = cfg.apiKey || ''; fbAuthDomain.value = cfg.authDomain || ''; fbProjectId.value = cfg.projectId || ''; fbAppId.value = cfg.appId || '';
+      fbModal.classList.add('open');
+    }
+    function saveFirebaseConfig(e) {
+      e.preventDefault();
+      localStorage.setItem('garage_fb_config', JSON.stringify({ apiKey:fbApiKey.value.trim(), authDomain:fbAuthDomain.value.trim(), projectId:fbProjectId.value.trim(), appId:fbAppId.value.trim() }));
+      initFirebaseFromStorage(); closeModal('fbModal'); if (currentUser) syncNow(true);
+    }
+    function clearFirebaseConfig() { localStorage.removeItem('garage_fb_config'); initFirebaseFromStorage(); closeModal('fbModal'); }
+
+    function switchAuthTab(mode) {
+      tabLoginBtn.classList.toggle('active', mode === 'login'); tabSignupBtn.classList.toggle('active', mode === 'signup');
+      loginForm.style.display = mode === 'login' ? 'block' : 'none'; signupForm.style.display = mode === 'signup' ? 'block' : 'none';
+    }
+    async function handleSignup(e) {
+      e.preventDefault();
+      const phone = normPhone(signupPhone.value), pin = signupPin.value.trim(), name = signupName.value.trim();
+      if (phone.length < 8) return alert('សូមបញ្ចូលលេខទូរស័ព្ទឱ្យត្រឹមត្រូវ។');
+      const accounts = JSON.parse(localStorage.getItem('garage_accounts') || '{}');
+      if (accounts[phone]) return alert('លេខទូរស័ព្ទនេះមានគណនីរួចហើយ។');
+      const acc = { phone, name, pin, createdAt: Date.now() };
+      accounts[phone] = acc; localStorage.setItem('garage_accounts', JSON.stringify(accounts));
+      if (db) { try { await db.collection('garage_users').doc(phone).set(acc, { merge: true }); } catch (_) {} }
+      enterSession(acc);
+    }
+    async function handleLogin(e) {
+      e.preventDefault();
+      const phone = normPhone(loginPhone.value), pin = loginPin.value.trim();
+      const accounts = JSON.parse(localStorage.getItem('garage_accounts') || '{}');
+      let acc = accounts[phone];
+      if (!acc && db) { try { const snap = await db.collection('garage_users').doc(phone).get(); if (snap.exists) { acc = snap.data(); accounts[phone] = acc; localStorage.setItem('garage_accounts', JSON.stringify(accounts)); } } catch (_) {} }
+      if (!acc || acc.pin !== pin) return alert('លេខទូរស័ព្ទ ឬលេខសម្ងាត់មិនត្រឹមត្រូវ។');
+      enterSession(acc);
+    }
+    async function enterSession(acc) {
+      currentUser = acc; localStorage.setItem('garage_session_phone', acc.phone);
+      authScreen.style.display = 'none'; appScreen.style.display = 'block';
+      userHeaderInfo.textContent = `គណនី: ${acc.name} (${acc.phone})`;
+      loadTelegramConfig();
+      await loadUserWorkspace();
+    }
+    function logout() { currentUser = null; localStorage.removeItem('garage_session_phone'); appScreen.style.display = 'none'; authScreen.style.display = 'flex'; }
+
+    async function loadUserWorkspace() {
+      const p = currentUser.phone;
+      let ws = JSON.parse(localStorage.getItem(`garage_ws_${p}`) || 'null');
+      if (db) { try { const doc = await db.collection('garage_workspaces').doc(p).get(); if (doc.exists) { ws = doc.data(); localStorage.setItem(`garage_ws_${p}`, JSON.stringify(ws)); } } catch (_) {} }
+      branches = (ws && ws.branches && ws.branches.length) ? ws.branches : [{ id: 'BR-1', name: 'សាខាទី ១' }];
+      cars = (ws && ws.cars) || []; sales = (ws && ws.sales) || [];
+      sellerConfig = Object.assign({ sellerName:currentUser.name||'', gender:'ប្រុស', age:'', job:'ម្ចាស់ហ្គារ៉ាសឡាន', idNum:'', phone:p, address:'', garageName:currentUser.name||'Car Garage', garagePhone:p, garageAddress:'', bannerLeftImg:'', bannerRightImg:'', sellerIdImg:'' }, (ws && ws.sellerConfig) || {});
+      activeBranchId = 'ALL'; renderBranchSelectors(); renderAll();
+    }
+    async function syncNow(notify = false) {
+      if (!currentUser) return;
+      const p = currentUser.phone, payload = { branches, cars, sales, sellerConfig, updatedAt: Date.now() };
+      localStorage.setItem(`garage_ws_${p}`, JSON.stringify(payload));
+      if (db) { try { await db.collection('garage_workspaces').doc(p).set(payload, { merge: true }); } catch (_) {} }
+      renderAll();
+      if (notify) showToast('Sync ទិន្នន័យរួចរាល់');
+    }
+
+    function openBranchSettingsModal() {
+      renderBranchSelectors();
+      const b = branches.find(x => x.id === activeBranchId) || branches[0];
+      editBranchNameInput.value = b ? b.name : '';
+      const others = branches.filter(x => x.id !== (b && b.id));
+      branchDeleteMoveWrap.style.display = others.length ? 'block' : 'none';
+      if (others.length) moveBranchSelect.innerHTML = others.map(x => `<option value="${x.id}">${x.name}</option>`).join('');
+      branchSettingsModal.classList.add('open');
+    }
+    function renderBranchSelectors() {
+      const branchOpts = branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+      activeBranchSelect.innerHTML = `<option value="ALL">សាខាទាំងអស់ (${branches.length})</option>` + branchOpts;
+      activeBranchSelect.value = activeBranchId;
+      carBranch.innerHTML = branchOpts; editCarBranch.innerHTML = branchOpts;
+      if (activeBranchId !== 'ALL') carBranch.value = activeBranchId;
+      activeBranchPill.textContent = `🏢 ${activeBranchId === 'ALL' ? 'សាខាទាំងអស់' : branchName(activeBranchId)}`;
+      menuBranchBadge.textContent = activeBranchId === 'ALL' ? 'ALL' : branchName(activeBranchId);
+    }
+    async function addBranch() {
+      const name = newBranchName.value.trim(); if (!name) return alert('សូមវាយឈ្មោះសាខា។');
+      const b = { id: 'BR-' + Date.now(), name }; branches.push(b); activeBranchId = b.id; newBranchName.value = '';
+      renderBranchSelectors(); await syncNow(); openBranchSettingsModal();
+    }
+    async function saveBranchRename() {
+      const b = branches.find(x => x.id === activeBranchId); if (!b) return alert('សូមជ្រើសរើសសាខាជាក់លាក់សិន។');
+      const nextName = editBranchNameInput.value.trim(); if (!nextName) return alert('ឈ្មោះសាខាមិនអាចទំនេរទេ។');
+      b.name = nextName; renderBranchSelectors(); await syncNow(); closeModal('branchSettingsModal'); showToast('បានរក្សាទុកឈ្មោះសាខាដោយជោគជ័យ');
+    }
+    async function deleteSelectedBranch() {
+      if (branches.length <= 1) return alert('ត្រូវតែមានសាខាយ៉ាងតិច ១។');
+      const targetId = moveBranchSelect.value; if (!targetId) return;
+      if (!confirm('លុបសាខានេះចោល?')) return;
+      cars.forEach(c => { if ((c.branchId || 'BR-1') === activeBranchId) c.branchId = targetId; });
+      sales.forEach(s => { if ((s.branchId || 'BR-1') === activeBranchId) s.branchId = targetId; });
+      branches = branches.filter(b => b.id !== activeBranchId); activeBranchId = targetId;
+      renderBranchSelectors(); await syncNow(); closeModal('branchSettingsModal');
+    }
+    function onBranchChange() { activeBranchId = activeBranchSelect.value; if (activeBranchId !== 'ALL') carBranch.value = activeBranchId; renderBranchSelectors(); renderAll(); }
+    function getScopedCars() { return activeBranchId === 'ALL' ? cars : cars.filter(c => (c.branchId || 'BR-1') === activeBranchId); }
+    function getScopedSales() { return activeBranchId === 'ALL' ? sales : sales.filter(s => (s.branchId || 'BR-1') === activeBranchId); }
+
+    function checkDueAlerts() {
+      const now = new Date(), todayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), alerts = [];
+      getScopedSales().forEach(s => {
+        const remain = Number(s.remain || 0); if (remain <= 0 || !s.dueDate) return;
+        const [y, m, d] = s.dueDate.split('-').map(Number); if (!y || !m || !d) return;
+        const diff = Math.round((new Date(y, m - 1, d).getTime() - todayMs) / 86400000);
+        if (diff <= 1) alerts.push(`<li><strong>${diff===1?'សងថ្ងៃស្អែក':(diff===0?'ដល់ថ្ងៃសងថ្ងៃនេះ':`ហួសកំណត់ ${Math.abs(diff)} ថ្ងៃ`)}</strong> [${branchName(s.branchId)}] — <strong>${s.buyerName}</strong> (${s.buyerPhone}) | ${s.carBrand} | ខ្វះ: <strong style="color:#dc2626;">${fmtMoney(remain)}</strong> (${s.dueDate})${s.debtNote ? ` — <em>${s.debtNote}</em>` : ''}</li>`);
+      });
+      dueAlertList.innerHTML = alerts.join(''); dueAlertBanner.classList.toggle('show', alerts.length > 0);
+    }
+
+    function renderAll() {
+      const sc = getScopedCars(), ss = getScopedSales();
+      const inStock = sc.filter(c => c.status === 'stock'), sold = sc.filter(c => c.status === 'sold');
+      statInStock.textContent = inStock.length; statSold.textContent = sold.length;
+      statTotalValue.textContent = fmtMoney(inStock.reduce((s, c) => s + getCostTotal(c), 0));
+      statTotalRemain.textContent = fmtMoney(ss.reduce((s, r) => s + Number(r.remain || 0), 0));
+      checkDueAlerts(); renderCars(); renderHistory();
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active'); if (btn) btn.classList.add('active');
+    }
+    function openHistoryModal() { renderHistory(); historyModal.classList.add('open'); }
+
+    function renderSellerConfigPreviews() {
+      prevBannerLeft.style.display = sellerConfig.bannerLeftImg ? 'block' : 'none'; if (sellerConfig.bannerLeftImg) prevBannerLeft.src = sellerConfig.bannerLeftImg;
+      prevBannerRight.style.display = sellerConfig.bannerRightImg ? 'block' : 'none'; if (sellerConfig.bannerRightImg) prevBannerRight.src = sellerConfig.bannerRightImg;
+      prevSellerIdImg.style.display = sellerConfig.sellerIdImg ? 'block' : 'none'; if (sellerConfig.sellerIdImg) prevSellerIdImg.src = sellerConfig.sellerIdImg;
+    }
+    function uploadBannerImg(side, e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { if (side==='left') sellerConfig.bannerLeftImg=ev.target.result; else sellerConfig.bannerRightImg=ev.target.result; syncNow(); renderSellerConfigPreviews(); }; r.readAsDataURL(f); }
+    function clearBannerImg(side) { if (side==='left') sellerConfig.bannerLeftImg=''; else sellerConfig.bannerRightImg=''; syncNow(); renderSellerConfigPreviews(); }
+    function uploadSellerIdImg(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { sellerConfig.sellerIdImg=ev.target.result; syncNow(); renderSellerConfigPreviews(); }; r.readAsDataURL(f); }
+    function clearSellerIdImg() { sellerConfig.sellerIdImg=''; syncNow(); renderSellerConfigPreviews(); }
+    function openSellerConfig() {
+      Object.entries({ cfgSellerName:'sellerName', cfgSellerGender:'gender', cfgSellerAge:'age', cfgSellerJob:'job', cfgSellerId:'idNum', cfgSellerPhone:'phone', cfgSellerAddress:'address', cfgGarageName:'garageName', cfgGaragePhone:'garagePhone', cfgGarageAddress:'garageAddress' })
+        .forEach(([id, k]) => document.getElementById(id).value = sellerConfig[k] || '');
+      renderSellerConfigPreviews(); sellerModal.classList.add('open');
+    }
+    async function saveSellerConfig(e) {
+      e.preventDefault();
+      sellerConfig = { ...sellerConfig, sellerName:cfgSellerName.value.trim(), gender:cfgSellerGender.value, age:cfgSellerAge.value.trim(), job:cfgSellerJob.value.trim(), idNum:cfgSellerId.value.trim(), phone:cfgSellerPhone.value.trim(), address:cfgSellerAddress.value.trim(), garageName:cfgGarageName.value.trim(), garagePhone:cfgGaragePhone.value.trim(), garageAddress:cfgGarageAddress.value.trim() };
+      await syncNow(); closeModal('sellerModal'); showToast('បានរក្សាទុកព័ត៌មានអ្នកលក់ដោយជោគជ័យ');
+    }
+    function printGarageInfo() {
+      garagePrintArea.innerHTML = `<h2 style="text-align:center;color:#1e3a8a;">ព័ត៌មានការ៉ាសផ្ទាល់ខ្លួន</h2><p><strong>ឈ្មោះការ៉ាស៖</strong> ${sellerConfig.garageName || '-'}</p><p><strong>ម្ចាស់៖</strong> ${sellerConfig.sellerName || '-'}</p><p><strong>ទូរស័ព្ទ៖</strong> ${sellerConfig.garagePhone || sellerConfig.phone || '-'}</p><p><strong>អាសយដ្ឋាន៖</strong> ${sellerConfig.garageAddress || '-'}</p>`;
+      garagePrintModal.classList.add('open'); setTimeout(() => printElement('garagePrintArea'), 150);
+    }
+    function printElement(id) {
+      document.querySelectorAll('.printing-active').forEach(el => el.classList.remove('printing-active'));
+      const t = document.getElementById(id); t.classList.add('printing-active'); window.print(); setTimeout(() => t.classList.remove('printing-active'), 500);
+    }
+    function exportBackup() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ branches, cars, sales, sellerConfig }, null, 2)], { type: 'application/json' }));
+      a.download = `car-garage-${currentUser.phone}-${toIso(new Date())}.json`; a.click();
+    }
+    async function importBackup(e) {
+      const f = e.target.files[0]; if (!f) return; const r = new FileReader();
+      r.onload = async ev => { try { const d = JSON.parse(ev.target.result); branches=d.branches||branches; cars=d.cars||cars; sales=d.sales||sales; sellerConfig=d.sellerConfig||sellerConfig; renderBranchSelectors(); await syncNow(); showToast('Restore ដោយជោគជ័យ'); } catch { alert('JSON មិនត្រឹមត្រូវ'); } };
+      r.readAsText(f);
+    }
+
+    function renderDocGridHtml(list, arrName, renderFn) {
+      const srcs = list.map(d => d.src);
+      return list.map((d, i) => `
+        <div class="img-box">
+          <img class="thumb-img" src="${d.src}" title="${d.name||''}" onclick="openLightboxList(${JSON.stringify(srcs).replace(/"/g,'&quot;')},${i})" />
+          <button type="button" class="del-btn" onclick="${arrName}.splice(${i},1);${renderFn}();">×</button>
+          <label class="card-tag-lbl"><input type="checkbox" ${d.isCard?'checked':''} onchange="${arrName}[${i}].isCard=this.checked" /> កាតគ្រី</label>
+        </div>`).join('');
+    }
+
+    function handleImageUpload(e) { Array.from(e.target.files).forEach(file => { if (tempImages.length>=20) return; const r = new FileReader(); r.onload = ev => { tempImages.push(ev.target.result); renderTempImages(); }; r.readAsDataURL(file); }); e.target.value=''; }
+    function renderTempImages() { imgCount.textContent = tempImages.length; imgPreview.innerHTML = tempImages.map((src,i)=>`<div class="img-box"><img class="thumb-img" src="${src}" onclick="openLightboxList(${JSON.stringify(tempImages).replace(/"/g,'&quot;')},${i})" /><button type="button" class="del-btn" onclick="tempImages.splice(${i},1);renderTempImages();">×</button></div>`).join(''); }
+    function handleDocUpload(e) { Array.from(e.target.files).forEach(file => { if (tempDocs.length>=12) return; const r = new FileReader(); r.onload = ev => { tempDocs.push(normalizeDoc({ name:file.name, src:ev.target.result, isCard:false })); renderTempDocs(); }; r.readAsDataURL(file); }); e.target.value=''; }
+    function renderTempDocs() { docCount.textContent = tempDocs.length; docPreview.innerHTML = renderDocGridHtml(tempDocs, 'tempDocs', 'renderTempDocs'); }
+
+    function handleEditSaleDocUpload(e) { Array.from(e.target.files).forEach(file => { if (tempEditSaleDocs.length>=12) return; const r = new FileReader(); r.onload = ev => { tempEditSaleDocs.push(normalizeDoc({ name:file.name, src:ev.target.result, isCard:false })); renderEditSaleDocs(); }; r.readAsDataURL(file); }); e.target.value=''; }
+    function renderEditSaleDocs() { editSaleDocCount.textContent = tempEditSaleDocs.length; editSaleDocPreview.innerHTML = renderDocGridHtml(tempEditSaleDocs, 'tempEditSaleDocs', 'renderEditSaleDocs'); }
+
+    function handleSaleDebtDocsUpload(e) {
+      Array.from(e.target.files).forEach(file => {
+        const r = new FileReader();
+        r.onload = ev => { tempSaleDebtDocs.push({ name: file.name || 'ឯកសារទុកពេលខ្វះ', src: ev.target.result }); renderSaleDebtDocsPreview(); };
+        r.readAsDataURL(file);
+      });
+      e.target.value = '';
+    }
+    function renderSaleDebtDocsPreview() {
+      const srcs = tempSaleDebtDocs.map(d => d.src);
+      saleDebtDocsPreview.innerHTML = tempSaleDebtDocs.map((d, i) => `
+        <div class="img-box">
+          <img class="thumb-img" src="${d.src}" onclick="openLightboxList(${JSON.stringify(srcs).replace(/"/g,'&quot;')},${i})" />
+          <button type="button" class="del-btn" onclick="tempSaleDebtDocs.splice(${i},1);renderSaleDebtDocsPreview();">×</button>
+        </div>`).join('');
+    }
+
+    function openPayDebtModal(saleId) {
+      const s = sales.find(x => x.id === saleId); if (!s) return;
+      payDebtSaleId.value = s.id;
+      const remain = Number(s.remain || 0);
+      payDebtInfo.innerHTML = `<strong>ឡាន:</strong> ${s.carBrand} | <strong>អ្នកទិញ:</strong> ${s.buyerName}<br><strong>តម្លៃលក់:</strong> ${fmtMoney(s.salePrice)} | <strong>កក់/សងរួច:</strong> ${fmtMoney(s.deposit)} | <strong>នៅខ្វះ:</strong> <strong style="color:#dc2626">${fmtMoney(remain)}</strong>`;
+      payDebtAmount.value = remain > 0 ? remain : 0;
+      payDebtNote.value = s.debtNote || '';
+      payDebtModal.classList.add('open');
+    }
+    function setPayFullDebt() {
+      const s = sales.find(x => x.id === payDebtSaleId.value); if (!s) return;
+      payDebtAmount.value = Number(s.remain || 0);
+    }
+    async function confirmPayDebt(e) {
+      e.preventDefault();
+      const s = sales.find(x => x.id === payDebtSaleId.value); if (!s) return;
+      const paid = Math.max(0, Number(payDebtAmount.value || 0));
+      const oldRemain = Number(s.remain || 0);
+      const nextRemain = Math.max(0, oldRemain - paid);
+      s.deposit = Number(s.deposit || 0) + Math.min(paid, oldRemain || paid);
+      if (nextRemain === 0) s.deposit = Number(s.salePrice || s.deposit);
+      s.remain = nextRemain;
+      if (payDebtNote.value.trim()) s.debtNote = payDebtNote.value.trim();
+      await syncNow();
+      await sendTelegramMessage(`💵 <b>បង់ប្រាក់សង</b>\n• ឡាន: <b>${s.carBrand}</b>\n• អ្នកទិញ: <b>${s.buyerName}</b>\n• សង: <b>${fmtMoney(paid)}</b> | នៅខ្វះ: <b>${fmtMoney(s.remain)}</b>`);
+      closeModal('payDebtModal');
+      showToast('បានរក្សាទុកការសងដោយជោគជ័យ');
+      showContract(s.id);
+    }
+
+    function openDebtNoteModal(saleId) {
+      const s = sales.find(x => x.id === saleId); if (!s) return;
+      debtSaleId.value = s.id;
+      debtNoteTitle.textContent = `📝 ចំណាំខ្វះលុយ — ${s.carBrand} (${s.buyerName})`;
+      debtSaleSummary.innerHTML = `<strong>លក់:</strong> ${fmtMoney(s.salePrice)} | <strong>កក់/សង:</strong> ${fmtMoney(s.deposit)} | <strong>នៅខ្វះ:</strong> <strong style="color:${Number(s.remain)>0?'#dc2626':'#16a34a'}">${fmtMoney(s.remain)}</strong>`;
+      debtNoteInput.value = s.debtNote || '';
+      tempDebtModalDocs = [...(s.debtDocs || [])];
+      renderDebtModalDocsPreview();
+      debtNoteModal.classList.add('open');
+    }
+    function handleDebtDocsUpload(e) {
+      Array.from(e.target.files).forEach(file => {
+        const r = new FileReader();
+        r.onload = ev => { tempDebtModalDocs.push({ name: file.name || 'ឯកសារទុកពេលខ្វះ', src: ev.target.result }); renderDebtModalDocsPreview(); };
+        r.readAsDataURL(file);
+      });
+      e.target.value = '';
+    }
+    function renderDebtModalDocsPreview() {
+      const srcs = tempDebtModalDocs.map(d => d.src);
+      debtDocsPreview.innerHTML = tempDebtModalDocs.map((d, i) => `
+        <div class="img-box">
+          <img class="thumb-img" src="${d.src}" onclick="openLightboxList(${JSON.stringify(srcs).replace(/"/g,'&quot;')},${i})" />
+          <button type="button" class="del-btn" onclick="tempDebtModalDocs.splice(${i},1);renderDebtModalDocsPreview();">×</button>
+        </div>`).join('');
+    }
+    async function saveDebtNoteModal(e) {
+      e.preventDefault();
+      const s = sales.find(x => x.id === debtSaleId.value); if (!s) return;
+      s.debtNote = debtNoteInput.value.trim(); s.debtDocs = [...tempDebtModalDocs];
+      await syncNow(); closeModal('debtNoteModal'); showToast('បានរក្សាទុកកំណត់ចំណាំ & ឯកសារដោយជោគជ័យ');
+    }
+
+    async function saveCar(e) {
+      e.preventDefault();
+      const make = carMake.value, model = getSelectedModel('add'), type = carType.value;
+      if (!model) return alert('សូមជ្រើសរើស ឬវាយម៉ូដែលឡាន។');
+      const code = type==='plate' ? buildPlateString(addPlateProv.value, addPlateSeries.value, addPlateLetters.value, addPlateDigits.value) : carCodeTax.value.trim();
+      if (!code) return alert('សូមបំពេញផ្លាកលេខ ឬលេខក្រដាសពន្ធ។');
+      const newCar = { id:'CAR-'+Date.now(), branchId:carBranch.value||'BR-1', type, make, model, brand:`${make} ${model}`.trim(), code, year:carYear.value.trim(), color:carColor.value.trim(), chassis:carChassis.value.trim(), engine:carEngine.value.trim(), price:Number(carPrice.value||0), salePrice:carSalePrice.value?Number(carSalePrice.value):null, note:carNote.value.trim(), images:[...tempImages], documents:[...tempDocs], repairs:[], status:'stock', createdAt:toIso(new Date()) };
+      cars.unshift(newCar);
+      tempImages=[]; tempDocs=[]; renderTempImages(); renderTempDocs(); carForm.reset(); addPlateProv.value='ភ្នំពេញ'; addPlateSeries.value='2'; togglePlateBuilder('add'); onMakeChange('add');
+      await syncNow();
+      await sendTelegramMessage(`➕ <b>ទិញឡានចូលស្តុកថ្មី</b>\n• ឡាន: <b>${newCar.brand}</b> (${newCar.code})\n• ដើម: <b>${fmtMoney(newCar.price)}</b>`);
+      showToast('បានរក្សាទុកឡានចូលស្តុកដោយជោគជ័យ');
+      switchTab('stock', document.querySelectorAll('.tab-btn')[0]);
+    }
+
+    function openEditCarModal(id) {
+      const c = cars.find(x => x.id === id); if (!c) return;
+      editCarId.value = c.id; editCarBranch.value = c.branchId || 'BR-1'; editCarType.value = c.type || 'plate';
+      editCarMake.value = CAMBODIA_CARS[c.make] ? c.make : 'ផ្សេងៗ (Other)';
+      onMakeChange('edit');
+      setSelectedModel('edit', c.model || c.brand || '');
+      const parsed = parsePlateString(c.code || ''); editPlateProv.value = parsed.prov; editPlateSeries.value = parsed.series; editPlateLetters.value = parsed.letters; editPlateDigits.value = parsed.digits;
+      editCarCodeTax.value = c.code || ''; togglePlateBuilder('edit');
+      editCarYear.value = c.year||''; editCarColor.value = c.color||''; editCarChassis.value = c.chassis||''; editCarEngine.value = c.engine||'';
+      editCarPrice.value = c.price??0; editCarSalePrice.value = c.salePrice!=null?c.salePrice:''; editCarNote.value = c.note||'';
+      editCarTempImages = [...(c.images || [])]; editCarTempDocs = (c.documents || []).map(normalizeDoc);
+      renderEditCarMedia(); editCarModal.classList.add('open');
+    }
+    function handleEditCarImages(e) { Array.from(e.target.files).forEach(file => { if (editCarTempImages.length>=20) return; const r = new FileReader(); r.onload = ev => { editCarTempImages.push(ev.target.result); renderEditCarMedia(); }; r.readAsDataURL(file); }); e.target.value=''; }
+    function handleEditCarDocs(e) { Array.from(e.target.files).forEach(file => { if (editCarTempDocs.length>=12) return; const r = new FileReader(); r.onload = ev => { editCarTempDocs.push(normalizeDoc({ name:file.name, src:ev.target.result, isCard:false })); renderEditCarMedia(); }; r.readAsDataURL(file); }); e.target.value=''; }
+    function renderEditCarMedia() {
+      editImgCount.textContent = editCarTempImages.length; editDocCount.textContent = editCarTempDocs.length;
+      editImgPreview.innerHTML = editCarTempImages.map((src,i)=>`<div class="img-box"><img class="thumb-img" src="${src}" onclick="openLightboxList(${JSON.stringify(editCarTempImages).replace(/"/g,'&quot;')},${i})" /><button type="button" class="del-btn" onclick="editCarTempImages.splice(${i},1);renderEditCarMedia();">×</button></div>`).join('');
+      editDocPreview.innerHTML = renderDocGridHtml(editCarTempDocs, 'editCarTempDocs', 'renderEditCarMedia');
+    }
+    async function saveEditedCar(e) {
+      e.preventDefault();
+      const c = cars.find(x => x.id === editCarId.value); if (!c) return;
+      const make = editCarMake.value, model = getSelectedModel('edit'), type = editCarType.value;
+      if (!model) return alert('សូមជ្រើសរើស ឬវាយម៉ូដែលឡាន។');
+      const code = type==='plate' ? buildPlateString(editPlateProv.value, editPlateSeries.value, editPlateLetters.value, editPlateDigits.value) : editCarCodeTax.value.trim();
+      Object.assign(c, { branchId:editCarBranch.value||'BR-1', type, make, model, brand:`${make} ${model}`.trim(), code, year:editCarYear.value.trim(), color:editCarColor.value.trim(), chassis:editCarChassis.value.trim(), engine:editCarEngine.value.trim(), price:Number(editCarPrice.value||0), salePrice:editCarSalePrice.value?Number(editCarSalePrice.value):null, note:editCarNote.value.trim(), images:[...editCarTempImages], documents:[...editCarTempDocs] });
+      sales.forEach(s => { if (s.carId === c.id) s.documents = [...editCarTempDocs]; });
+      await syncNow();
+      await sendTelegramMessage(`✏️ <b>កែតម្រូវព័ត៌មានឡាន</b>\n• ឡាន: <b>${c.brand}</b> (${c.code})`);
+      closeModal('editCarModal'); showToast('បានរក្សាទុកការកែប្រែឡានដោយជោគជ័យ');
+    }
+
+    function toggleMenu(id, e) { e.stopPropagation(); document.querySelectorAll('.dropdown').forEach(d => { if (d.id !== 'menu-' + id) d.classList.remove('open'); }); document.getElementById('menu-' + id).classList.toggle('open'); }
+
+    function renderCars() {
+      const q = searchInput.value.toLowerCase(), ft = filterType.value, fs = filterStatus.value;
+      const list = getScopedCars().filter(c => ((c.brand||'').toLowerCase().includes(q) || (c.code||'').toLowerCase().includes(q)) && (ft==='all'||c.type===ft) && (fs==='all'||c.status===fs));
+      carList.innerHTML = list.length ? list.map(c => {
+        const repairTotal = getRepairTotal(c), totalCost = getCostTotal(c), saleObj = sales.find(s => s.carId === c.id);
+        const isSold = c.status === 'sold';
+        const displaySalePrice = isSold && saleObj ? saleObj.salePrice : c.salePrice;
+        const hasImgs = c.images && c.images.length > 0;
+        const cover = hasImgs ? c.images[0] : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="220"><rect width="100%" height="100%" fill="%23e2e8f0"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="%2364748b" font-size="16">គ្មានរូបភាព</text></svg>';
+        const soldMenuItems = isSold && saleObj
+          ? `<button onclick="showContract('${saleObj.id}')">📄 កិច្ចសន្យាលក់លម្អិត (កែ/ព្រីន)</button>
+             <button onclick="openEditSaleModal('${saleObj.id}')">✏️ កែប្រែកិច្ចសន្យា</button>
+             ${Number(saleObj.remain||0) > 0 ? `<button style="color:#16a34a;" onclick="openPayDebtModal('${saleObj.id}')">💵 បង់ប្រាក់សង (ខ្វះ ${fmtMoney(saleObj.remain)})</button>` : ''}`
+          : `<button onclick="openSellModal('${c.id}')">💰 លក់ចេញ</button>`;
+        return `<div class="car-card"><div class="car-img-wrap" onclick="${hasImgs ? `openLightboxList(cars.find(x=>x.id==='${c.id}').images,0)` : `openDetail('${c.id}')`}"><img class="car-img" src="${cover}" /><span class="branch-tag">${branchName(c.branchId)}</span>${hasImgs ? `<span class="img-badge-count">📷 ${c.images.length} រូប</span>` : ''}</div><div class="car-body"><div class="car-top"><div><h4 class="car-title">${c.brand} ${c.year ? '('+c.year+')' : ''}</h4><div style="font-size:12.5px;color:#475569;">${c.type==='plate'?'ផ្លាកលេខ:':'ក្រដាសពន្ធ:'} <strong>${c.code}</strong></div></div><div class="menu-wrap"><button class="dots-btn" onclick="toggleMenu('${c.id}',event)">⋮</button><div class="dropdown" id="menu-${c.id}"><button onclick="openEditCarModal('${c.id}')">✏️ កែតម្រូវព័ត៌មានឡាន</button><button onclick="openDetail('${c.id}')">👁️ ព័ត៌មានឡាន & ជួសជុល</button>${soldMenuItems}<button style="color:#dc2626;" onclick="deleteCar('${c.id}')">🗑️ លុបឡាន</button><div class="menu-cost-box"><div class="menu-cost-row"><span>ដើមទិញចូល:</span><strong>${fmtMoney(c.price)}</strong></div><div class="menu-cost-row"><span>ជួសជុល:</span><strong>${fmtMoney(repairTotal)}</strong></div><div class="menu-cost-row total"><span>សរុបដើម:</span><span>${fmtMoney(totalCost)}</span></div></div></div></div></div><div class="sale-price-banner ${isSold ? 'sold' : ''}"><span>${isSold ? 'តម្លៃលក់ចេញ (បានលក់)' : 'តម្លៃលក់ចេញ'}</span><strong>${displaySalePrice != null ? fmtMoney(displaySalePrice) : 'មិនទាន់កំណត់'}</strong></div></div><div class="car-actions"><button class="btn btn-light btn-sm" onclick="openDetail('${c.id}')">🔧 ព័ត៌មាន</button>${!isSold?`<button class="btn btn-success btn-sm" onclick="openSellModal('${c.id}')">លក់ចេញ</button>`:`<button class="btn btn-primary btn-sm" onclick="showContract('${saleObj ? saleObj.id : ''}')">📄 កិច្ចសន្យា</button>`}</div></div>`;
+      }).join('') : '<p style="color:#64748b;grid-column:1/-1;text-align:center;">មិនទាន់មានទិន្នន័យឡានទេ។</p>';
+    }
+
+    function openDetail(id) {
+      activeDetailCarId = id; selectedRepairPresets = [];
+      const c = cars.find(x => x.id === id); if (!c) return;
+      c.repairs = c.repairs || []; c.images = c.images || [];
+      detailTitle.textContent = `${c.brand} (${c.code}) — ${branchName(c.branchId)}`;
+      const imgSrcs = c.images;
+      const chipsHtml = REPAIR_PRESETS.map(p => `<button type="button" class="chip-btn" onclick="toggleRepairChip(this, '${p.replace(/'/g, "\\'")}')">${p}</button>`).join('');
+      detailContent.innerHTML = `
+        <div class="summary-strip">
+          <div class="summary-box"><small>ដើមទិញចូល</small><strong>${fmtMoney(c.price)}</strong></div>
+          <div class="summary-box"><small>ជួសជុល (${c.repairs.length} មុខ)</small><strong>${fmtMoney(getRepairTotal(c))}</strong></div>
+          <div class="summary-box"><small>សរុបដើម</small><strong style="color:var(--primary)">${fmtMoney(getCostTotal(c))}</strong></div>
+        </div>
+        <div style="background:#eff6ff;border:1px dashed #2563eb;border-radius:10px;padding:12px;margin:12px 0;">
+          <label style="color:#1e3a8a;">📷 រូបភាពឡាន (${c.images.length}/20)</label>
+          <input type="file" accept="image/*" multiple onchange="lateUploadCarImages('${c.id}',event)" />
+          <div class="img-grid">${c.images.map((src,idx)=>`<div class="img-box"><img class="thumb-img" src="${src}" onclick="openLightboxList(${JSON.stringify(imgSrcs).replace(/"/g,'&quot;')},${idx})" /><button type="button" class="del-btn" onclick="removeCarImage('${c.id}',${idx})">×</button></div>`).join('')}</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:14px;margin-top:12px;">
+          <label style="color:#1e3a8a;margin-bottom:4px;">🔧 ជ្រើសរើសមុខការជួសជុល (ចុចសន្លិចបានច្រើន ឬវាយដោយដៃ)</label>
+          <div class="chip-row" style="margin-bottom:10px;">${chipsHtml}</div>
+          <form onsubmit="addRepair(event)" class="grid" style="grid-template-columns:2fr 1fr 1fr auto;align-items:end;margin-bottom:10px;">
+            <div><label>មុខការជួសជុល</label><input type="text" id="repairTitle" placeholder="ឧ. ដូរប្រេងម៉ាស៊ីន, ជួសជុលកាង..." /></div>
+            <div><label>តម្លៃ ($)</label><input type="number" id="repairCost" min="0" step="0.01" required /></div>
+            <div><label>ថ្ងៃទី</label><input type="date" id="repairDate" value="${toIso(new Date())}" /></div>
+            <button type="submit" class="btn btn-primary" style="height:40px;">+ បន្ថែម</button>
+          </form>
+          <table><thead><tr><th>ល.រ</th><th>មុខការ</th><th>ថ្ងៃទី</th><th>តម្លៃ</th><th>លុប</th></tr></thead><tbody>${c.repairs.map((r,i)=>`<tr><td>${i+1}</td><td>${r.title}</td><td>${r.date||'-'}</td><td>${fmtMoney(r.cost)}</td><td><button type="button" class="btn btn-danger btn-sm" onclick="deleteRepair(${i})">លុប</button></td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center;">គ្មាន</td></tr>'}</tbody></table>
+        </div>`;
+      detailModal.classList.add('open');
+    }
+    function toggleRepairChip(btn, label) {
+      const idx = selectedRepairPresets.indexOf(label);
+      if (idx >= 0) { selectedRepairPresets.splice(idx, 1); btn.classList.remove('active'); }
+      else { selectedRepairPresets.push(label); btn.classList.add('active'); }
+      const inp = document.getElementById('repairTitle'); if (inp) inp.value = selectedRepairPresets.join(', ');
+    }
+    async function lateUploadCarImages(id, e) { const c = cars.find(x=>x.id===id); if (!c) return; c.images = c.images || []; for (const f of Array.from(e.target.files||[])) { if (c.images.length>=20) break; c.images.push(await new Promise(res=>{const r=new FileReader();r.onload=ev=>res(ev.target.result);r.readAsDataURL(f);})); } e.target.value=''; await syncNow(); openDetail(id); }
+    async function removeCarImage(id, idx) { const c = cars.find(x=>x.id===id); if (!c) return; c.images.splice(idx,1); await syncNow(); openDetail(id); }
+    async function addRepair(e) {
+      e.preventDefault(); const c = cars.find(x=>x.id===activeDetailCarId); if (!c) return; c.repairs = c.repairs || [];
+      const title = (document.getElementById('repairTitle').value||'').trim() || selectedRepairPresets.join(', ');
+      if (!title) return alert('សូមជ្រើសរើស ឬវាយមុខការជួសជុល។');
+      const rep = { title, cost:Number(document.getElementById('repairCost').value||0), date:document.getElementById('repairDate').value||toIso(new Date()) };
+      c.repairs.push(rep); await syncNow();
+      await sendTelegramMessage(`🔧 <b>ជួសជុលឡាន</b>\n• ឡាន: <b>${c.brand}</b> (${c.code})\n• មុខការ: <b>${rep.title}</b> (${fmtMoney(rep.cost)})`);
+      openDetail(c.id);
+    }
+    async function deleteRepair(i) { const c = cars.find(x=>x.id===activeDetailCarId); if (!c) return; c.repairs.splice(i,1); await syncNow(); openDetail(c.id); }
+    async function deleteCar(id) { if(!confirm('លុបឡាននេះ?'))return; cars=cars.filter(c=>c.id!==id); await syncNow(); }
+
+    function extractRedFingerprint(dataUrl, cb) {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 360, scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas'); canvas.width = Math.max(1, Math.round(img.width*scale)); canvas.height = Math.max(1, Math.round(img.height*scale));
+        const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height); const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i+1], b = d[i+2], redDiff = r - Math.max(g, b), lum = 0.299*r + 0.587*g + 0.114*b;
+          if (r > 62 && redDiff > 12) {
+            const rf = Math.max(0.24, Math.min(1, (255 - lum*0.38)/195));
+            d[i] = Math.min(245, Math.round(212 + redDiff*0.28)); d[i+1] = Math.round(36*rf); d[i+2] = Math.round(44*rf);
+            d[i+3] = Math.min(182, Math.round((redDiff*1.75 + (255-lum)*0.26)*rf*1.2));
+          } else d[i+3] = 0;
+        }
+        ctx.putImageData(imgData, 0, 0); cb(canvas.toDataURL('image/png'));
+      };
+      img.src = dataUrl;
+    }
+    function uploadThumb(key, e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => extractRedFingerprint(ev.target.result, p => { tempThumbs[key] = p; document.getElementById('prev-'+key).innerHTML = `<img src="${p}" />`; }); r.readAsDataURL(f); }
+    async function scanFingerprintDevice(key) {
+      try { const res = await fetch('http://127.0.0.1:8765/scan-fingerprint', { method: 'POST' }); if (res.ok) { const d = await res.json(); if (d && d.imageBase64) { const src = d.imageBase64.startsWith('data:') ? d.imageBase64 : 'data:image/png;base64,' + d.imageBase64; extractRedFingerprint(src, p => { tempThumbs[key] = p; document.getElementById('prev-'+key).innerHTML = `<img src="${p}" />`; }); return; } } } catch (_) {}
+      alert('រកមិនឃើញម៉ាស៊ីនស្កេននៅ 127.0.0.1:8765 ទេ។ សូមប្រើ «📷 អាប់ឡូត»។');
+    }
+    function previewBuyerId(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => { tempBuyerIdImg = ev.target.result; buyerIdPreview.src = tempBuyerIdImg; buyerIdPreview.style.display = 'block'; }; r.readAsDataURL(f); }
+
+    function openSellModal(id) {
+      const car = cars.find(c => c.id === id); if (!car) return;
+      editSaleId.value = ''; sellCarId.value = car.id; sellModalTitle.textContent = '📝 បំពេញព័ត៌មានលក់ចេញ'; sellSubmitBtn.textContent = '✅ បញ្ជាក់ការលក់ & បង្កើតលិខិតទិញលក់';
+      sellCarInfo.innerHTML = `<strong>សាខា:</strong> ${branchName(car.branchId)} | <strong>អ្នកលក់:</strong> ${sellerConfig.sellerName || '-'} | <strong>ឡាន:</strong> ${car.brand} (${car.code || '-'})`;
+      sCarColor.value = car.color||''; sCarYear.value = car.year||''; sCarChassis.value = car.chassis||''; sCarEngine.value = car.engine||''; sCarPlate.value = car.type==='plate'?(car.code||''):''; sCarTax.value = car.type==='tax'?(car.code||''):'';
+      buyerName.value = ''; buyerGender.value = 'ប្រុស'; buyerAge.value = ''; buyerJob.value = ''; buyerIdNum.value = ''; buyerPhone.value = ''; buyerAddress.value = '';
+      salePrice.value = car.salePrice || ''; saleDeposit.value = '0'; autoRemain(); saleDueDate.value = '';
+      saleDebtNote.value = ''; tempSaleDebtDocs = []; renderSaleDebtDocsPreview();
+      sellerWitnessName.value = ''; buyerWitnessName.value = '';
+      tempThumbs = { seller:'', sellerWitness:'', buyerWitness:'', buyer:'' };
+      ['seller','sellerWitness','buyerWitness','buyer'].forEach(k => document.getElementById('prev-'+k).innerHTML = 'គ្មានរូបមេដៃ');
+      tempEditSaleDocs = (car.documents || []).map(normalizeDoc); renderEditSaleDocs();
+      tempBuyerIdImg = ''; buyerIdPreview.style.display = 'none'; sellModal.classList.add('open');
+    }
+    function openEditSaleModal(saleId) {
+      const s = sales.find(x => x.id === saleId); if (!s) return;
+      closeModal('contractModal'); editSaleId.value = s.id; sellCarId.value = s.carId;
+      sellModalTitle.textContent = '✏️ កែប្រែព័ត៌មានលក់ / ទូទាត់ប្រាក់ខ្វះ';
+      sellSubmitBtn.textContent = '💾 រក្សាទុក & ព្រីនលិខិតថ្មី';
+      sellCarInfo.innerHTML = `<strong>កំពុងកែប្រែ៖</strong> ${s.carBrand} (${branchName(s.branchId)})`;
+      sCarColor.value = s.carColor||''; sCarYear.value = s.carYear||''; sCarChassis.value = s.carChassis||''; sCarEngine.value = s.carEngine||''; sCarPlate.value = s.carPlate||''; sCarTax.value = s.carTax||'';
+      buyerName.value = s.buyerName||''; buyerGender.value = s.buyerGender||'ប្រុស'; buyerAge.value = s.buyerAge||''; buyerJob.value = s.buyerJob||''; buyerIdNum.value = s.buyerIdNum||''; buyerPhone.value = s.buyerPhone||''; buyerAddress.value = s.buyerAddress||'';
+      salePrice.value = s.salePrice??0; saleDeposit.value = s.deposit??0; saleRemain.value = s.remain??0; saleDueDate.value = s.dueDate||'';
+      saleDebtNote.value = s.debtNote || ''; tempSaleDebtDocs = [...(s.debtDocs || [])]; renderSaleDebtDocsPreview();
+      sellerWitnessName.value = s.sellerWitnessName||''; buyerWitnessName.value = s.buyerWitnessName||'';
+      tempThumbs = { ...(s.thumbs || { seller:'', sellerWitness:'', buyerWitness:'', buyer:'' }) };
+      ['seller','sellerWitness','buyerWitness','buyer'].forEach(k => document.getElementById('prev-'+k).innerHTML = tempThumbs[k] ? `<img src="${tempThumbs[k]}" />` : 'គ្មានរូបមេដៃ');
+      const car = cars.find(c => c.id === s.carId);
+      const rawDocs = (s.documents && s.documents.length) ? s.documents : ((car && car.documents) || []);
+      tempEditSaleDocs = rawDocs.map(normalizeDoc); renderEditSaleDocs();
+      tempBuyerIdImg = s.buyerIdImg || ''; buyerIdPreview.style.display = tempBuyerIdImg ? 'block' : 'none'; if (tempBuyerIdImg) buyerIdPreview.src = tempBuyerIdImg;
+      sellModal.classList.add('open');
+    }
+    function autoRemain() { saleRemain.value = Math.max(0, Number(salePrice.value||0) - Number(saleDeposit.value||0)); }
+
+    async function confirmSale(e) {
+      e.preventDefault();
+      const editId = editSaleId.value, today = new Date();
+      const priceVal = Number(salePrice.value || 0);
+      const remainVal = Number(saleRemain.value || 0);
+      const depositVal = remainVal === 0 ? priceVal : Number(saleDeposit.value || 0);
+      const debtNoteVal = saleDebtNote.value.trim();
+
+      if (editId) {
+        const s = sales.find(x => x.id === editId); if (!s) return;
+        Object.assign(s, {
+          carColor:sCarColor.value.trim(), carYear:sCarYear.value.trim(), carChassis:sCarChassis.value.trim(), carEngine:sCarEngine.value.trim(), carPlate:sCarPlate.value.trim(), carTax:sCarTax.value.trim(),
+          salePrice:priceVal, deposit:depositVal, remain:remainVal, dueDate:saleDueDate.value,
+          debtNote:debtNoteVal, debtDocs:[...tempSaleDebtDocs],
+          sellerWitnessName:sellerWitnessName.value.trim(), buyerWitnessName:buyerWitnessName.value.trim(),
+          thumbs:{...tempThumbs}, documents:[...tempEditSaleDocs],
+          buyerName:buyerName.value.trim(), buyerGender:buyerGender.value, buyerAge:buyerAge.value.trim(), buyerJob:buyerJob.value.trim(), buyerIdNum:buyerIdNum.value.trim(), buyerPhone:buyerPhone.value.trim(), buyerAddress:buyerAddress.value.trim(), buyerIdImg:tempBuyerIdImg
+        });
+        const car = cars.find(c => c.id === s.carId); if (car) { car.documents = [...tempEditSaleDocs]; car.salePrice = priceVal; }
+        await syncNow();
+        closeModal('sellModal');
+        showToast('បានរក្សាទុកដោយជោគជ័យ');
+        showContract(s.id);
+        return;
+      }
+
+      const car = cars.find(c => c.id === sellCarId.value); if (!car) return;
+      const rec = {
+        id:'SALE-'+Date.now(), branchId:car.branchId||'BR-1', carId:car.id, carBrand:car.brand,
+        carColor:sCarColor.value.trim(), carYear:sCarYear.value.trim(), carChassis:sCarChassis.value.trim(), carEngine:sCarEngine.value.trim(), carPlate:sCarPlate.value.trim(), carTax:sCarTax.value.trim(),
+        costTotal:getCostTotal(car), salePrice:priceVal, deposit:depositVal, remain:remainVal, dueDate:saleDueDate.value,
+        debtNote:debtNoteVal, debtDocs:[...tempSaleDebtDocs],
+        seller:{...sellerConfig}, sellerWitnessName:sellerWitnessName.value.trim(), buyerWitnessName:buyerWitnessName.value.trim(), thumbs:{...tempThumbs},
+        buyerName:buyerName.value.trim(), buyerGender:buyerGender.value, buyerAge:buyerAge.value.trim(), buyerJob:buyerJob.value.trim(), buyerIdNum:buyerIdNum.value.trim(), buyerPhone:buyerPhone.value.trim(), buyerAddress:buyerAddress.value.trim(), buyerIdImg:tempBuyerIdImg,
+        documents:[...tempEditSaleDocs], day:today.getDate(), month:today.getMonth()+1, yearShort:String(today.getFullYear()).slice(-2), saleDateIso:toIso(today), saleDate:today.toLocaleDateString('km-KH')
+      };
+      car.status = 'sold'; car.salePrice = rec.salePrice; car.documents = [...tempEditSaleDocs]; sales.unshift(rec);
+      await syncNow();
+      await sendTelegramMessage(`💰 <b>លក់ឡានចេញ</b>\n• ឡាន: <b>${rec.carBrand}</b>\n• អ្នកទិញ: <b>${rec.buyerName}</b>\n• តម្លៃ: <b>${fmtMoney(rec.salePrice)}</b> | ខ្វះ: <b>${fmtMoney(rec.remain)}</b>`);
+      closeModal('sellModal'); sellForm.reset();
+      showToast('បានរក្សាទុកដោយជោគជ័យ');
+      showContract(rec.id);
+    }
+
+    function setQuickRange(mode) {
+      const now = new Date();
+      if (mode==='today') { const d = toIso(now); dateFrom.value = d; dateTo.value = d; }
+      else if (mode==='2days') { dateFrom.value = toIso(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1)); dateTo.value = toIso(now); }
+      else if (mode==='month') { dateFrom.value = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`; dateTo.value = toIso(new Date(now.getFullYear(),now.getMonth()+1,0)); }
+      else { dateFrom.value = ''; dateTo.value = ''; }
+      renderHistory();
+    }
+    function renderHistory() {
+      const from = dateFrom.value, to = dateTo.value, q = historySearch.value.toLowerCase();
+      const filtered = getScopedSales().filter(s => { const iso = s.saleDateIso || ''; return (!from || (iso && iso >= from)) && (!to || (iso && iso <= to)) && (!q || (s.buyerName||'').toLowerCase().includes(q) || (s.buyerPhone||'').toLowerCase().includes(q) || (s.carBrand||'').toLowerCase().includes(q)); });
+      const sumCost = filtered.reduce((a,b)=>a+Number(b.costTotal||0),0), sumSales = filtered.reduce((a,b)=>a+Number(b.salePrice||0),0), sumRemain = filtered.reduce((a,b)=>a+Number(b.remain||0),0), sumProfit = sumSales - sumCost;
+      repCount.textContent = `${filtered.length} គ្រឿង`; repCost.textContent = fmtMoney(sumCost); repSales.textContent = fmtMoney(sumSales); repProfit.textContent = fmtMoney(sumProfit); repProfit.style.color = sumProfit>=0?'var(--success)':'var(--danger)'; repRemain.textContent = fmtMoney(sumRemain);
+      const byDay = {}; filtered.forEach(s => { const k = s.saleDateIso || s.saleDate || '-'; if (!byDay[k]) byDay[k]={count:0,cost:0,sale:0,remain:0}; byDay[k].count++; byDay[k].cost+=Number(s.costTotal||0); byDay[k].sale+=Number(s.salePrice||0); byDay[k].remain+=Number(s.remain||0); });
+      const dayKeys = Object.keys(byDay).sort((a,b)=>b.localeCompare(a));
+      dailyReportList.innerHTML = dayKeys.length ? `<table><thead><tr><th>ថ្ងៃទី</th><th>ចំនួន</th><th>ដើម</th><th>លក់</th><th>ចំណេញ/ខាត</th><th>ខ្វះ</th></tr></thead><tbody>${dayKeys.map(k=>{const d=byDay[k],p=d.sale-d.cost;return `<tr><td><strong>${k}</strong></td><td>${d.count}</td><td>${fmtMoney(d.cost)}</td><td><strong>${fmtMoney(d.sale)}</strong></td><td style="color:${p>=0?'#16a34a':'#dc2626'};font-weight:700;">${p>=0?'+':''}${fmtMoney(p)}</td><td style="color:${d.remain>0?'#dc2626':'#16a34a'};font-weight:700;">${fmtMoney(d.remain)}</td></tr>`;}).join('')}</tbody></table>` : '<p style="color:#64748b;text-align:center;">គ្មានទិន្នន័យប្រចាំថ្ងៃ</p>';
+      salesHistoryList.innerHTML = filtered.length ? `<table><thead><tr><th>ថ្ងៃលក់</th><th>សាខា</th><th>ឡាន</th><th>អ្នកទិញ</th><th>ដើម</th><th>លក់</th><th>ចំណេញ/ខាត</th><th>ខ្វះ</th><th>ចំណាំ/ឯកសារ</th><th>សកម្មភាព</th></tr></thead><tbody>${filtered.map(s=>{const p=Number(s.salePrice||0)-Number(s.costTotal||0);const docCnt=(s.debtDocs||[]).length;const rem=Number(s.remain||0);return `<tr><td>${s.saleDateIso||s.saleDate}</td><td>${branchName(s.branchId)}</td><td><strong>${s.carBrand}</strong></td><td>${s.buyerName}<br><small>${s.buyerPhone}</small></td><td>${fmtMoney(s.costTotal)}</td><td><strong>${fmtMoney(s.salePrice)}</strong></td><td style="color:${p>=0?'#16a34a':'#dc2626'};font-weight:700;">${p>=0?'+':''}${fmtMoney(p)}</td><td style="color:${rem>0?'#dc2626':'#16a34a'};font-weight:700;">${fmtMoney(rem)}</td><td><button class="btn btn-light btn-sm" onclick="openDebtNoteModal('${s.id}')">📎 ${docCnt} រូប${s.debtNote?' • '+s.debtNote.slice(0,18):''}</button></td><td style="white-space:nowrap;">${rem>0?`<button class="btn btn-success btn-sm" onclick="openPayDebtModal('${s.id}')">💵 សង</button> `:''}<button class="btn btn-warning btn-sm" onclick="openEditSaleModal('${s.id}')">✏️ កែ</button> <button class="btn btn-primary btn-sm" onclick="showContract('${s.id}')">🖨️ PDF</button></td></tr>`;}).join('')}</tbody></table>` : '<p style="color:#64748b;text-align:center;">គ្មានរបាយការណ៍លក់</p>';
+    }
+
+    function showContract(saleId) {
+      const s = sales.find(x => x.id === saleId); if (!s) return;
+      currentContractSaleId = saleId;
+      const sl = s.seller || {}, th = s.thumbs || {}, car = cars.find(c => c.id === s.carId);
+      const rawDocs = (s.documents && s.documents.length) ? s.documents : ((car && car.documents) || []);
+      const docs = rawDocs.map(normalizeDoc);
+      const debtDocs = (s.debtDocs || []).map(d => ({ name: d.name || 'ឯកសារទុកពេលខ្វះ', src: d.src }));
+      const cardDocs = docs.filter(isCardDoc), regularDocs = docs.filter(d => !isCardDoc(d));
+      const leftImg = sl.bannerLeftImg || sellerConfig.bannerLeftImg || '', rightImg = sl.bannerRightImg || sellerConfig.bannerRightImg || '';
+      const sellerIdImg = sl.sellerIdImg || sellerConfig.sellerIdImg || '', buyerIdImg = s.buyerIdImg || '';
+      let dueD='', dueM='', dueY=''; if (s.dueDate) { const p = s.dueDate.split('-'); if (p.length===3) { dueY=p[0].slice(-2); dueM=p[1]; dueD=p[2]; } }
+      contractEditBtn.onclick = () => openEditSaleModal(s.id);
+
+      const debtBannerHtml = (Number(s.remain || 0) > 0 || s.debtNote || debtDocs.length)
+        ? `<div class="debt-contract-box"><strong>📌 កំណត់ចំណាំខ្វះលុយ / ឯកសារទុក៖</strong> ${s.debtNote || 'គ្មានចំណាំ'} ${debtDocs.length ? `(${debtDocs.length} រូបភ្ជាប់នៅទំព័របន្ទាប់)` : ''}</div>`
+        : '';
+
+      const page1Html = `
+        <div class="contract-page">
+          <div class="c-banner"><div class="c-car-slot">${leftImg?`<img class="c-car-photo" src="${leftImg}"/>`:''}</div><div class="c-header"><div class="moul kingdom">ព្រះរាជាណាចក្រកម្ពុជា</div><div class="moul motto">ជាតិ សាសនា ព្រះមហាក្សត្រ</div><div class="c-emblem">★ ★ ★ ★ ★</div></div><div class="c-car-slot">${rightImg?`<img class="c-car-photo" src="${rightImg}"/>`:''}</div></div>
+          <div class="moul c-title">លិខិតទិញលក់រថយន្ត</div>
+          <div class="c-body">
+            <div class="c-row indent"><span>ខ្ញុំបាទ / នាងខ្ញុំឈ្មោះ</span><span class="fill">${sl.sellerName||''}</span><span>ភេទ</span><span class="fill fixed-md">${sl.gender||''}</span><span>អាយុ</span><span class="fill fixed-sm">${sl.age||''}</span><span>ឆ្នាំ</span></div>
+            <div class="c-row"><span>មុខងារបច្ចុប្បន្ន</span><span class="fill left">${sl.job||''}</span></div>
+            <div class="c-row"><span>អាសយដ្ឋានបច្ចុប្បន្ន</span><span class="fill left">${sl.address||''}</span></div>
+            <div class="c-row"><span>កាន់អត្តសញ្ញាណប័ណ្ណលេខ</span><span class="fill">${sl.idNum||''}</span><span>ទូរស័ព្ទលេខ</span><span class="fill">${sl.phone||''}</span></div>
+            <div class="c-row"><span>បានលក់រថយន្ត (១)គ្រឿង ម៉ាក</span><span class="fill">${s.carBrand||''}</span><span>ពណ៌</span><span class="fill fixed-md">${s.carColor||''}</span><span>ដែលមាន :</span></div>
+            <div class="c-row spec"><span class="spec-lbl">-លេខតួ</span><span>:</span><span class="fill left">${s.carChassis||''}</span></div>
+            <div class="c-row spec"><span class="spec-lbl">-លេខម៉ាស៊ីន</span><span>:</span><span class="fill left">${s.carEngine||''}</span></div>
+            <div class="c-row spec"><span class="spec-lbl">-ស្លាកលេខ</span><span>:</span><span class="fill left">${s.carPlate||''}</span></div>
+            <div class="c-row spec"><span class="spec-lbl">-លេខសំគាល់ក្រដាសពន្ធ</span><span>:</span><span class="fill left">${s.carTax||''}</span></div>
+            <div class="c-row spec"><span class="spec-lbl">-ឆ្នាំផលិត</span><span>:</span><span class="fill left">${s.carYear||''}</span></div>
+            <div class="c-row"><span>លក់អោយទៅឈ្មោះ</span><span class="fill">${s.buyerName||''}</span><span>ភេទ</span><span class="fill fixed-md">${s.buyerGender||''}</span><span>អាយុ</span><span class="fill fixed-sm">${s.buyerAge||''}</span><span>ឆ្នាំ</span></div>
+            <div class="c-row"><span>មុខងារបច្ចុប្បន្ន</span><span class="fill left">${s.buyerJob||''}</span></div>
+            <div class="c-row"><span>អាសយដ្ឋានបច្ចុប្បន្ន</span><span class="fill left">${s.buyerAddress||''}</span></div>
+            <div class="c-row"><span>កាន់អត្តសញ្ញាណប័ណ្ណលេខ</span><span class="fill">${s.buyerIdNum||''}</span><span>ទូរស័ព្ទលេខ</span><span class="fill">${s.buyerPhone||''}</span></div>
+            <div class="c-row"><span>តម្លៃ</span><span class="fill left">${fmtMoney(s.salePrice)}</span></div>
+            <div class="c-row"><span>កក់មុន</span><span class="fill left">${fmtMoney(s.deposit)}</span></div>
+            <div class="c-row"><span>នៅខ្វះ</span><span class="fill left">${fmtMoney(s.remain)}</span><span>សន្យាសងគ្រប់នៅថ្ងៃទី</span><span class="fill fixed-sm">${dueD}</span><span>ខែ</span><span class="fill fixed-sm">${dueM}</span><span>ឆ្នាំ២០</span><span class="fill fixed-sm">${dueY}</span></div>
+            ${debtBannerHtml}
+            <div class="c-para"><div class="liability-line"><span>បើថ្ងៃក្រោយមានជនណាមកអះអាងថារថយន្តខាងលើជារបស់ខ្លួន ខ្ញុំបាទ / នាងខ្ញុំឈ្មោះ</span><span class="liability-name">${sl.sellerName||''}</span></div><div class="liability-sub">សូមទទួលខុសត្រូវចំពោះមុខច្បាប់ ។</div></div>
+            <div class="c-para"><strong style="text-decoration:underline;">បញ្ជាក់ :</strong> រថយន្តខាងលើធានាថាមានពន្ធត្រឹមត្រូវ របស់ទិញហើយមិនអាចដូរវិញបានទេ ។</div>
+            <div class="c-date-row"><span>ថ្ងៃទី</span><span class="fill fixed-sm">${s.day}</span><span>ខែ</span><span class="fill fixed-sm">${s.month}</span><span>ឆ្នាំ២០</span><span class="fill fixed-sm">${s.yearShort}</span></div>
+            <div class="c-sig-grid">
+              <div class="c-sig-box"><div class="moul">ស្នាមមេដៃអ្នកលក់</div><div class="c-sig-space">${th.seller?`<img src="${th.seller}"/>`:''}</div><div class="c-sig-name">${sl.sellerName||''}</div></div>
+              <div class="c-sig-box"><div class="moul">សាក្សីអ្នកលក់</div><div class="c-sig-space">${th.sellerWitness?`<img src="${th.sellerWitness}"/>`:''}</div><div class="c-sig-name">${s.sellerWitnessName||''}</div></div>
+              <div class="c-sig-box"><div class="moul">សាក្សីអ្នកទិញ</div><div class="c-sig-space">${th.buyerWitness?`<img src="${th.buyerWitness}"/>`:''}</div><div class="c-sig-name">${s.buyerWitnessName||''}</div></div>
+              <div class="c-sig-box"><div class="moul">ស្នាមមេដៃអ្នកទិញ</div><div class="c-sig-space">${th.buyer?`<img src="${th.buyer}"/>`:''}</div><div class="c-sig-name">${s.buyerName||''}</div></div>
+            </div>
+          </div>
+        </div>`;
+
+      const page2Html = `
+        <div class="contract-page page-break">
+          <div class="id-page-center">
+            <div class="id-card-frame"><div class="id-card-label">អត្តសញ្ញាណប័ណ្ណអ្នកលក់ (${sl.sellerName||'-'})</div>${sellerIdImg?`<img src="${sellerIdImg}" onclick="openSingleLightbox(this.src)"/>`:'<div style="padding:48px 12px;color:#64748b;">មិនទាន់មានរូប</div>'}</div>
+            <div class="id-card-frame"><div class="id-card-label">អត្តសញ្ញាណប័ណ្ណអ្នកទិញ (${s.buyerName||'-'})</div>${buyerIdImg?`<img src="${buyerIdImg}" onclick="openSingleLightbox(this.src)"/>`:'<div style="padding:48px 12px;color:#64748b;">មិនទាន់មានរូប</div>'}</div>
+          </div>
+        </div>`;
+
+      let docPagesHtml = '';
+      const allExtraDocs = [
+        ...regularDocs.map(d => ({ ...d, group: 'ឯកសារភ្ជាប់រថយន្ត' })),
+        ...cardDocs.map(d => ({ ...d, group: 'កាតគ្រី / ប័ណ្ណសម្គាល់យានយន្ត' })),
+        ...debtDocs.map(d => ({ ...d, group: 'ឯកសារទុកពេលខ្វះលុយ' }))
+      ];
+      if (allExtraDocs.length) {
+        const chunks = [];
+        for (let i = 0; i < allExtraDocs.length; i += 2) chunks.push(allExtraDocs.slice(i, i + 2));
+        docPagesHtml = chunks.map((chunk, pIdx) => `
+          <div class="contract-page page-break">
+            <div class="docs-page-title">${chunk[0].group} (${s.carBrand || ''}) — ទំព័រ ${pIdx + 3}</div>
+            <div class="docs-one-col">
+              ${chunk.map((d, idx) => `
+                <div class="doc-item-large">
+                  <img src="${d.src}" onclick="openSingleLightbox(this.src)" />
+                  <div class="doc-caption">${pIdx * 2 + idx + 1}. ${d.name || d.group}</div>
+                </div>`).join('')}
+            </div>
+          </div>`).join('');
+      }
+
+      printArea.innerHTML = page1Html + page2Html + docPagesHtml;
+      contractModal.classList.add('open');
+    }
+
+    async function downloadContractPdf() {
+      const pages = Array.from(document.querySelectorAll('#printArea .contract-page'));
+      if (!pages.length || !window.jspdf || !window.html2canvas) return printElement('printArea');
+      const btn = document.getElementById('downloadPdfBtn'), old = btn.textContent;
+      btn.disabled = true; btn.textContent = '⏳ កំពុងបង្កើត PDF...';
+      try {
+        const { jsPDF } = window.jspdf; const pdf = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+        const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+        for (let i = 0; i < pages.length; i++) {
+          const canvas = await html2canvas(pages[i], { scale:2, useCORS:true, backgroundColor:'#ffffff' });
+          const ratio = Math.min(pw/canvas.width, ph/canvas.height), dw = canvas.width*ratio, dh = canvas.height*ratio;
+          if (i > 0) pdf.addPage();
+          pdf.addImage(canvas.toDataURL('image/jpeg', 0.94), 'JPEG', (pw-dw)/2, (ph-dh)/2, dw, dh);
+        }
+        const s = sales.find(x => x.id === currentContractSaleId);
+        pdf.save(`contract-${pages.length}pages-${(s&&s.buyerName||'contract').replace(/\s+/g,'-')}.pdf`);
+      } catch (_) { printElement('printArea'); }
+      finally { btn.disabled = false; btn.textContent = old; }
+    }
+
+    initProvinceDropdowns(); initMakeDropdowns(); togglePlateBuilder('add'); initFirebaseFromStorage();
+    const savedPhone = localStorage.getItem('garage_session_phone');
+    const accounts = JSON.parse(localStorage.getItem('garage_accounts') || '{}');
+    if (savedPhone && accounts[savedPhone]) enterSession(accounts[savedPhone]);
+  </script>
+</body>
+</html>
